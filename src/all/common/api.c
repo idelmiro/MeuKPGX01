@@ -1873,6 +1873,7 @@ void PWR_update(int* _dirty, int* _show_setting, PWR_callback_t before_sleep, PW
 	
 	int delay_settings = BTN_MOD_BRIGHTNESS==BTN_MENU; // when both volume and brighness require a modifier hide settings as soon as it is released
 	#define SETTING_DELAY 500
+#ifndef KPGX01
 	if (show_setting && (now-setting_shown_at>=SETTING_DELAY || !delay_settings) && !PAD_isPressed(BTN_MOD_VOLUME) && !PAD_isPressed(BTN_MOD_BRIGHTNESS)) {
 		show_setting = 0;
 		dirty = 1;
@@ -1881,6 +1882,7 @@ void PWR_update(int* _dirty, int* _show_setting, PWR_callback_t before_sleep, PW
 	if (!show_setting && !PAD_isPressed(BTN_MOD_VOLUME) && !PAD_isPressed(BTN_MOD_BRIGHTNESS)) {
 		mod_unpressed_at = now; // this feels backwards but is correct
 	}
+#endif
 	
 	#define MOD_DELAY 250
 #ifdef KPGX01
@@ -1894,7 +1896,6 @@ void PWR_update(int* _dirty, int* _show_setting, PWR_callback_t before_sleep, PW
 		show_setting = 0;
 		dirty = 1;
 	}
-	if (0)
 #else
 	if (
 		(

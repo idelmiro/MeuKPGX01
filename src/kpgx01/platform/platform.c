@@ -53,9 +53,9 @@ static void wait_vsync(void);
 #define RAW_PLUS		115
 #define RAW_MINUS		114
 
-#define INPUT_COUNT 3
-static int inputs[INPUT_COUNT] = {-1,-1,-1};
-static const char* input_names[INPUT_COUNT] = {"sunxi-joypad","axp22-supplyer","gpio-keys-polled"};
+#define INPUT_COUNT 4
+static int inputs[INPUT_COUNT] = {-1,-1,-1,-1};
+static const char* input_names[INPUT_COUNT] = {"sunxi-joypad","axp22-supplyer","gpio-keys-polled","sunxi-keyboard"};
 #define KP_EVIOCGNAME(len) _IOC(_IOC_READ, 'E', 0x06, len)
 
 static int open_input_by_name(const char* want) {
@@ -182,7 +182,7 @@ void PLAT_pollInput(void) {
 				if (value>1) continue; // ignore repeats
 			
 				pressed = value;
-				// LOG_info("key event: %i (%i)\n", code,pressed);
+				{ static int logged = 0; if (logged<300) { logged++; LOG_info("key %i (%i) from %s\n", code, pressed, input_names[i]); } }
 				     if (code==RAW_UP) 		{ btn = BTN_DPAD_UP; 	id = BTN_ID_DPAD_UP; }
 	 			else if (code==RAW_DOWN)	{ btn = BTN_DPAD_DOWN; 	id = BTN_ID_DPAD_DOWN; }
 				else if (code==RAW_LEFT)	{ btn = BTN_DPAD_LEFT; 	id = BTN_ID_DPAD_LEFT; }
@@ -900,4 +900,24 @@ int PLAT_suspend(void) {
 	if (r!=3) { LOG_info("suspend refused: %s\n", strerror(err)); return 0; }
 	LOG_info("resumed from suspend (%ld s)\n", (long)(t1.tv_sec-t0.tv_sec));
 	return 1;
+}
+
+// Crash reporter: writes the program counter of a crash to the log, so the
+// line can be found with addr2line on an unstripped build.
+#include <signal.h>
+#include <ucontext.h>
+static void kp_crash(int sig, siginfo_t* si, void* ctx) {
+	ucontext_t* uc = (ucontext_t*)ctx;
+	char buf[160];
+	int n = snprintf(buf, sizeof(buf), "[CRASH] signal %d addr %p pc %08lx lr %08lx\n", sig, si->si_addr,
+		(unsigned long)uc->uc_mcontext.arm_pc, (unsigned long)uc->uc_mcontext.arm_lr);
+	write(2, buf, n); write(1, buf, n);
+	FILE* f = fopen("/proc/self/maps", "r");
+	if (f) { char line[256]; while (fgets(line, sizeof(line), f)) if (strstr(line, "r-xp")) { write(1, line, strlen(line)); } fclose(f); }
+	signal(sig, SIG_DFL); raise(sig);
+}
+__attribute__((constructor)) static void kp_install_crash(void) {
+	struct sigaction sa; memset(&sa, 0, sizeof(sa));
+	sa.sa_sigaction = kp_crash; sa.sa_flags = SA_SIGINFO;
+	sigaction(SIGSEGV, &sa, NULL); sigaction(SIGFPE, &sa, NULL); sigaction(SIGBUS, &sa, NULL);
 }

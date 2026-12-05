@@ -23,4 +23,6 @@ cp src/all/minui/build/kpgx01/minui.elf src/all/minarch/build/kpgx01/minarch.elf
 mkdir -p "$S/lib"; cp src/kpgx01/libmsettings/libmsettings.so "$S/lib/"
 cp src/all/minput/build/kpgx01/minput.elf "$OUT/minui/Tools/kpgx01/Input.pak/"
 cp src/all/clock/build/kpgx01/clock.elf "$OUT/minui/Tools/kpgx01/Clock.pak/"
+# version screen (FN in the main menu) reads this file: name + commit
+printf "MeuKPGX01 %s\n%s\n" "$(date +%Y.%m.%d)" "$(cat src/hash.txt)" > "$OUT/minui/.system/version.txt"
 echo "Pronto: $OUT"
