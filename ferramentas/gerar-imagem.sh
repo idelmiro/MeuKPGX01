@@ -66,11 +66,15 @@ ROOT=""; SHARE=""; ROMS=""
 for n in $(cut -d' ' -f1 "$WORK/parts.txt"); do
 	p=$(partdev "$ORIG" $n ro)
 	mkdir -p "$WORK/mp"
-	if [ "$(blkid -o value -s TYPE "$p")" = squashfs ] && command -v unsquashfs >/dev/null; then
-		unsquashfs -l "$p" 2>/dev/null | grep -q "/etc/init.d/S31emulationstation$" && ROOT=$n
+	if ! mnt_ro "$p" "$WORK/mp"; then
+		# no squashfs support in this kernel: look inside with unsquashfs
+		# (grep without -q, so unsquashfs is not cut off under pipefail)
+		if [ "$(blkid -o value -s TYPE "$p")" = squashfs ] && command -v unsquashfs >/dev/null \
+		   && unsquashfs -l "$p" 2>/dev/null | grep "/etc/init.d/S31emulationstation$" >/dev/null; then
+			ROOT=$n
+		fi
 		continue
 	fi
-	mnt_ro "$p" "$WORK/mp" || continue
 	[ -f "$WORK/mp/etc/init.d/S31emulationstation" ] && ROOT=$n
 	[ -f "$WORK/mp/system/batocera.conf" ] && SHARE=$n
 	[ -d "$WORK/mp/roms" ] && ROMS=$n
