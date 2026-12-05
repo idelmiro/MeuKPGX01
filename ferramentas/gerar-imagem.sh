@@ -33,7 +33,10 @@ LOOPS=""
 cleanup() {
 	set +e
 	for m in "$WORK"/m*; do mountpoint -q "$m" && umount "$m"; done
-	for l in $LOOPS; do losetup -d "$l" 2>/dev/null; done
+	# partdev runs in $(...) subshells, so find the loops by their file
+	for l in $(losetup -j "$ORIG" | cut -d: -f1) $( [ -e "$OUT" ] && losetup -j "$OUT" | cut -d: -f1); do
+		losetup -d "$l" 2>/dev/null
+	done
 	rm -rf "$WORK"
 }
 # partdev <image> <number> [ro]: loop device for one partition (by offset,
@@ -218,7 +221,7 @@ dd if=/dev/zero of="$WORK/mshare/zero.tmp" bs=4M status=none 2>/dev/null || true
 umount "$WORK/mshare"
 
 echo "== 7/7 Compactando"
-for l in $LOOPS; do losetup -d "$l" 2>/dev/null; done; LOOPS=""
+for l in $(losetup -j "$OUT" | cut -d: -f1) $(losetup -j "$ORIG" | cut -d: -f1); do losetup -d "$l" 2>/dev/null; done
 xz -T0 -k -6 "$OUT"
 ls -lh "$OUT" "$OUT.xz"
 echo "Pronto. Grave no cartão com: sudo ferramentas/gravar-cartao.sh $OUT.xz /dev/sdX"
