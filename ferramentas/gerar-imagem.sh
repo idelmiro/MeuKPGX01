@@ -24,7 +24,7 @@ die() { echo "ERRO: $*" >&2; exit 1; }
 [ -f "$ORIG" ] || die "backup não encontrado: $ORIG"
 [ -f "$CARTAO/minui/kpgx01-run.sh" ] || die "pasta do MeuKPGX01 inválida: $CARTAO"
 [ -e "$OUT" ] && die "$OUT já existe"
-for t in losetup sfdisk blkid mount umount dd truncate xz e2fsck mkfs.vfat; do
+for t in losetup sfdisk blkid mount umount dd truncate xz e2fsck mkfs.vfat blockdev python3; do
 	command -v $t >/dev/null || die "falta o programa $t"
 done
 
@@ -66,6 +66,10 @@ ROOT=""; SHARE=""; ROMS=""
 for n in $(cut -d' ' -f1 "$WORK/parts.txt"); do
 	p=$(partdev "$ORIG" $n ro)
 	mkdir -p "$WORK/mp"
+	if [ "$(blkid -o value -s TYPE "$p")" = squashfs ] && command -v unsquashfs >/dev/null; then
+		unsquashfs -l "$p" 2>/dev/null | grep -q "/etc/init.d/S31emulationstation$" && ROOT=$n
+		continue
+	fi
 	mnt_ro "$p" "$WORK/mp" || continue
 	[ -f "$WORK/mp/etc/init.d/S31emulationstation" ] && ROOT=$n
 	[ -f "$WORK/mp/system/batocera.conf" ] && SHARE=$n
@@ -136,9 +140,6 @@ esac
 mkdir -p "$WORK/mroms"; mount "$NEWROMS" "$WORK/mroms"
 mkdir -p "$WORK/mroms/roms" "$WORK/mroms/screenshots" "$WORK/mroms/themes"
 cp -r "$CARTAO/minui" "$WORK/mroms/roms/"
-# with EmulationStation removed these tools make no sense
-rm -rf "$WORK/mroms/roms/minui/Tools/kpgx01/Voltar ao EmulationStation.pak" \
-       "$WORK/mroms/roms/minui/Tools/kpgx01/Desativar MinUI no boot.pak"
 for d in gb gbc gba nes snes megadrive psx mastersystem gamegear ngp ngpc fbneo; do
 	mkdir -p "$WORK/mroms/roms/$d"
 done
@@ -146,24 +147,61 @@ cp "$CARTAO/../README.md" "$WORK/mroms/LEIA-ME.md" 2>/dev/null || true
 umount "$WORK/mroms"
 
 echo "== 5/7 Enxugando o sistema"
-mkdir -p "$WORK/mroot"; ROOTDEV=$(partdev "$OUT" $ROOT); mount "$ROOTDEV" "$WORK/mroot"
-R="$WORK/mroot"
-before=$(df -m --output=used "$R" | tail -1)
-KEEP="gambatte gpsp mgba fceumm snes9x2005_plus picodrive pcsx_rearmed mednafen_ngp fbneo"
-for f in "$R"/usr/lib/libretro/*_libretro.so; do
-	core=$(basename "$f" _libretro.so)
-	echo " $KEEP " | grep -q " $core " || rm -f "$f"
-done
-rm -rf "$R"/usr/share/emulationstation "$R"/usr/bin/emulationstation "$R"/usr/bin/emulationstation-standalone
-for b in scummvm fbneo fbneo-plus flycast amiberry PPSSPPSDL PPSSPP ppsspp_2021 ppsspp_xtreme hatari \
-         sdlpal easyrpg-player x128 xscpu64 x64 x64sc xvic xpet xplus4 x64dtv xcbm5x0 xcbm2; do
-	rm -f "$R/usr/bin/$b"
-done
-after=$(df -m --output=used "$R" | tail -1)
-echo "sistema: ${before} MB -> ${after} MB"
-dd if=/dev/zero of="$R/zero.tmp" bs=4M status=none 2>/dev/null || true; rm -f "$R/zero.tmp"
-umount "$R"
-e2fsck -f -p "$ROOTDEV" || true
+ROOTDEV=$(partdev "$OUT" $ROOT)
+ROOTFS=$(blkid -o value -s TYPE "$ROOTDEV")
+SLIM=1
+slim_tree() { # $1 = root of the system tree
+	local R=$1 f core
+	local KEEP="gambatte gpsp mgba fceumm snes9x2005_plus picodrive pcsx_rearmed mednafen_ngp fbneo"
+	for f in "$R"/usr/lib/libretro/*_libretro.so; do
+		core=$(basename "$f" _libretro.so)
+		echo " $KEEP " | grep -q " $core " || rm -f "$f"
+	done
+	rm -rf "$R"/usr/share/emulationstation "$R"/usr/bin/emulationstation "$R"/usr/bin/emulationstation-standalone
+	for f in scummvm fbneo fbneo-plus flycast amiberry PPSSPPSDL PPSSPP ppsspp_2021 ppsspp_xtreme hatari \
+	         sdlpal easyrpg-player x128 xscpu64 x64 x64sc xvic xpet xplus4 x64dtv xcbm5x0 xcbm2; do
+		rm -f "$R/usr/bin/$f"
+	done
+}
+if [ "$ROOTFS" = squashfs ]; then
+	# read-only compressed system: unpack, slim, repack with the same settings
+	if ! command -v unsquashfs >/dev/null || ! command -v mksquashfs >/dev/null; then
+		echo "AVISO: falta o squashfs-tools; o sistema fica como o de fábrica (com EmulationStation)"
+		SLIM=0
+	else
+		INFO=$(unsquashfs -s "$ROOTDEV")
+		COMP=$(echo "$INFO" | awk '/^Compression /{print $2}')
+		BS=$(echo "$INFO" | awk '/^Block size /{print $3}')
+		echo "squashfs: compressão $COMP, bloco $BS"
+		unsquashfs -q -d "$WORK/sq" "$ROOTDEV"
+		before=$(du -sm "$WORK/sq" | cut -f1)
+		slim_tree "$WORK/sq"
+		after=$(du -sm "$WORK/sq" | cut -f1)
+		echo "sistema: ${before} MB -> ${after} MB (descompactado)"
+		mksquashfs "$WORK/sq" "$WORK/sistema.sqfs" -comp "$COMP" -b "$BS" -noappend -quiet
+		[ "$(stat -c %s "$WORK/sistema.sqfs")" -le "$(blockdev --getsize64 "$ROOTDEV")" ] || die "sistema novo não cabe na partição"
+		dd if=/dev/zero of="$ROOTDEV" bs=4M status=none 2>/dev/null || true
+		dd if="$WORK/sistema.sqfs" of="$ROOTDEV" bs=4M conv=notrunc,fsync status=none
+		rm -rf "$WORK/sq" "$WORK/sistema.sqfs"
+		unsquashfs -s "$ROOTDEV" >/dev/null || die "o sistema novo não abre"
+	fi
+else
+	mkdir -p "$WORK/mroot"; mount "$ROOTDEV" "$WORK/mroot"
+	before=$(df -m --output=used "$WORK/mroot" | tail -1)
+	slim_tree "$WORK/mroot"
+	after=$(df -m --output=used "$WORK/mroot" | tail -1)
+	echo "sistema: ${before} MB -> ${after} MB"
+	dd if=/dev/zero of="$WORK/mroot/zero.tmp" bs=4M status=none 2>/dev/null || true; rm -f "$WORK/mroot/zero.tmp"
+	umount "$WORK/mroot"
+	e2fsck -f -p "$ROOTDEV" || true
+fi
+
+if [ "$SLIM" = 1 ]; then
+	mkdir -p "$WORK/mroms"; mount "$NEWROMS" "$WORK/mroms"
+	rm -rf "$WORK/mroms/roms/minui/Tools/kpgx01/Voltar ao EmulationStation.pak" \
+	       "$WORK/mroms/roms/minui/Tools/kpgx01/Desativar MinUI no boot.pak"
+	umount "$WORK/mroms"
+fi
 
 echo "== 6/7 Configurando o boot direto no MinUI"
 mkdir -p "$WORK/mshare"; mount "$(partdev "$OUT" $SHARE)" "$WORK/mshare"
