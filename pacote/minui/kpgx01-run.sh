@@ -24,11 +24,14 @@ bindrom psx       "Sony PlayStation (PS)"
 # MinUI handles the Power button itself (tap = sleep, hold = power off).
 # The stock retro-powerkey would suspend the whole system at the same time.
 /etc/init.d/S50powerkey stop >/dev/null 2>&1
+# MinUI also handles Vol+/- and Select+Vol (volume/brightness bar on screen)
+/etc/init.d/S50hotkeys stop >/dev/null 2>&1
 
 chmod +x "$SD"/.system/kpgx01/bin/* "$SD"/.system/kpgx01/paks/MinUI.pak/*.sh 2>/dev/null
 "$SD/.system/kpgx01/paks/MinUI.pak/launch.sh"
 
 /etc/init.d/S50powerkey start >/dev/null 2>&1
+/etc/init.d/S50hotkeys start >/dev/null 2>&1
 
 for d in "$SD"/Roms/*; do ismounted "$d" && umount "$d"; done
 umount "$SD"

@@ -201,6 +201,8 @@ void PLAT_pollInput(void) {
 				else if (code==RAW_L3)		{ btn = BTN_L3; 		id = BTN_ID_L3; }
 				else if (code==RAW_R3)		{ btn = BTN_R3; 		id = BTN_ID_R3; }
 				else if (code==RAW_POWER)	{ btn = BTN_POWER; 		id = BTN_ID_POWER; }
+				else if (code==RAW_PLUS)	{ btn = BTN_PLUS; 		id = BTN_ID_PLUS; }
+				else if (code==RAW_MINUS)	{ btn = BTN_MINUS; 		id = BTN_ID_MINUS; }
 				else LOG_info("unmapped key: %i (%i) dev %i\n", code, pressed, i);
 
 				if (code==RAW_SELECT) held_select = pressed;
@@ -241,6 +243,19 @@ void PLAT_pollInput(void) {
 			
 			if (btn==BTN_NONE) continue;
 			apply_btn(btn, id, pressed, tick);
+		}
+	}
+
+	// Vol+/- change the volume; with Select held they change the brightness
+	int up = (pad.just_pressed|pad.just_repeated) & BTN_PLUS;
+	int down = (pad.just_pressed|pad.just_repeated) & BTN_MINUS;
+	if (up || down) {
+		if (pad.is_pressed & BTN_SELECT) {
+			int v = GetBrightness() + (up?1:-1);
+			if (v>=0 && v<=BRIGHTNESS_MAX) SetBrightness(v);
+		} else {
+			int v = GetVolume() + (up?1:-1);
+			if (v>=0 && v<=VOLUME_MAX) SetVolume(v);
 		}
 	}
 }

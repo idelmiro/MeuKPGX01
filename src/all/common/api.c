@@ -1883,6 +1883,19 @@ void PWR_update(int* _dirty, int* _show_setting, PWR_callback_t before_sleep, PW
 	}
 	
 	#define MOD_DELAY 250
+#ifdef KPGX01
+	// KP-GX01: Vol+/- = volume, Select+Vol+/- = brightness (same as stock).
+	// Show the bar only when a volume key is used, never for Select alone.
+	if (PAD_justRepeated(BTN_PLUS) || PAD_justRepeated(BTN_MINUS) || PAD_justPressed(BTN_PLUS) || PAD_justPressed(BTN_MINUS)) {
+		setting_shown_at = now;
+		show_setting = PAD_isPressed(BTN_SELECT) ? 1 : 2;
+	}
+	if (show_setting && now-setting_shown_at>=1000 && !PAD_isPressed(BTN_PLUS) && !PAD_isPressed(BTN_MINUS)) {
+		show_setting = 0;
+		dirty = 1;
+	}
+	if (0)
+#else
 	if (
 		(
 			(PAD_isPressed(BTN_MOD_VOLUME) || PAD_isPressed(BTN_MOD_BRIGHTNESS)) && 
@@ -1898,6 +1911,7 @@ void PWR_update(int* _dirty, int* _show_setting, PWR_callback_t before_sleep, PW
 			show_setting = 2;
 		}
 	}
+#endif
 	
 	if (show_setting) dirty = 1; // shm is slow or keymon is catching input on the next frame
 	if (_dirty) *_dirty = dirty;

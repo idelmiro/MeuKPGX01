@@ -13,7 +13,7 @@
 
 ///////////////////////////////////////
 
-#define SETTINGS_VERSION 2
+#define SETTINGS_VERSION 3 // 3 = KP-GX01 brightness/volume scale
 typedef struct Settings {
 	int version; // future proofing
 	int brightness;
@@ -25,9 +25,9 @@ typedef struct Settings {
 } Settings;
 static Settings DefaultSettings = {
 	.version = SETTINGS_VERSION,
-	.brightness = 3,
+	.brightness = 7,
 	.headphones = 4,
-	.speaker = 8,
+	.speaker = 12,
 	.jack = 0,
 	.hdmi = 0,
 	.unused = {0,0}
@@ -60,8 +60,8 @@ void InitSettings(void) {
 		int fd = open(SettingsPath, O_RDONLY);
 		if (fd>=0) {
 			read(fd, settings, shm_size);
-			// TODO: use settings->version for future proofing?
 			close(fd);
+			if (settings->version!=SETTINGS_VERSION) memcpy(settings, &DefaultSettings, shm_size);
 		}
 		else {
 			// load defaults
@@ -94,19 +94,10 @@ int GetBrightness(void) { // 0-10
 }
 void SetBrightness(int value) {
 	int raw;
-	switch (value) {
-		case 0: raw=16; break; 		//   0
-		case 1: raw=24; break; 		//   8
-		case 2: raw=40; break; 		//  16
-		case 3: raw=64; break; 		//  24
-		case 4: raw=128; break;		//	64
-		case 5: raw=192; break;		//  64
-		case 6: raw=256; break;		//  64
-		case 7: raw=384; break;		// 128
-		case 8: raw=512; break;		// 128
-		case 9: raw=768; break;		// 256
-		case 10: raw=1024; break;	// 256
-	}
+	static const int table[11] = {4, 8, 14, 22, 34, 50, 72, 100, 140, 190, 255};
+	if (value<0) value = 0;
+	if (value>10) value = 10;
+	raw = table[value];
 	SetRawBrightness(raw);
 	settings->brightness = value;
 	SaveSettings();
@@ -124,11 +115,19 @@ void SetVolume(int value) {
 	SaveSettings();
 }
 
-// KP-GX01: volume (Vol+/-) and brightness (Select+Vol) stay with the stock
-// retro-hotkeys daemon (batocera-audio / batocera-brightness), so MinUI does
-// not touch the hardware here to avoid fighting with it.
-void SetRawBrightness(int val) { (void)val; }
-void SetRawVolume(int val) { (void)val; }
+// KP-GX01: MinUI drives volume (ALSA "Master" on card 0) and brightness
+// (sunxi backlight, 0-255) itself; the stock retro-hotkeys daemon is
+// stopped while MinUI runs (see kpgx01-run.sh).
+#define BRIGHTNESS_PATH "/sys/class/backlight/sunxi-backlight/brightness"
+void SetRawBrightness(int val) { // 0-255
+	int fd = open(BRIGHTNESS_PATH, O_WRONLY);
+	if (fd>=0) { dprintf(fd, "%d", val); close(fd); }
+}
+void SetRawVolume(int val) { // 0-40
+	char cmd[96];
+	snprintf(cmd, sizeof(cmd), "amixer -q -c 0 cset name='Master' %d%% >/dev/null 2>&1 &", val*100/40);
+	system(cmd);
+}
 
 // monitored and set by thread in keymon
 int GetJack(void) {
