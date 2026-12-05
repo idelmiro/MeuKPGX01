@@ -23,6 +23,13 @@ if lsblk -nro MOUNTPOINT "$DEV" | grep -qE '^/$|^/boot|^/home|^/var|^/usr|^/sysr
 	die "$DEV tem partições do sistema do PC montadas"
 fi
 
+case "$IMG" in
+	*.xz) IMG_BYTES=$(xz -l --robot "$IMG" | awk '$1=="totals"{print $5}') ;;
+	*)    IMG_BYTES=$(stat -c %s "$IMG") ;;
+esac
+[ "$IMG_BYTES" -lt "$(blockdev --getsize64 "$DEV")" ] || die "a imagem ($((IMG_BYTES/1000000)) MB) não cabe no cartão (${SIZE_GB} GB)"
+echo "Imagem: $((IMG_BYTES/1000000)) MB"
+
 echo "Cartão escolhido:"
 lsblk -o NAME,SIZE,MODEL,TRAN,MOUNTPOINT "$DEV"
 echo
