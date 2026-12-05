@@ -23,6 +23,7 @@ void PLAT_setVsync(int vsync);
 void PLAT_setCPUSpeed(int speed);
 int PLAT_getNumProcessors(void);
 uint32_t PLAT_screenMemSize(void);
+int PLAT_suspend(void); // KP-GX01: 1 if the system really suspended and resumed
 
 #ifdef __cplusplus
 }

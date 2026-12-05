@@ -870,3 +870,19 @@ SDL_Surface* PLAT_getScreenGame(void) {
 uint32_t PLAT_getVsyncInterval(void){
 	return vid.vsync_refresh;
 }
+
+// Real suspend (echo mem > /sys/power/state). The write blocks until the
+// console wakes up (Power button). Returns 0 if the kernel refused it.
+int PLAT_suspend(void) {
+	sync();
+	struct timespec t0, t1; clock_gettime(CLOCK_MONOTONIC, &t0);
+	int fd = open("/sys/power/state", O_WRONLY);
+	if (fd<0) { LOG_info("suspend: cannot open /sys/power/state\n"); return 0; }
+	int r = write(fd, "mem", 3);
+	int err = errno;
+	close(fd);
+	clock_gettime(CLOCK_MONOTONIC, &t1);
+	if (r!=3) { LOG_info("suspend refused: %s\n", strerror(err)); return 0; }
+	LOG_info("resumed from suspend (%ld s)\n", (long)(t1.tv_sec-t0.tv_sec));
+	return 1;
+}

@@ -2008,7 +2008,16 @@ void PWR_fauxSleep(void) {
 	GFX_clear(gfx.screen);
 	PAD_reset();
 	PWR_enterSleep();
+#ifdef KPGX01
+	// real system suspend: returns after the Power button wakes the console
+	if (PLAT_suspend()) {
+		usleep(300000);
+		while (PAD_wake()) usleep(10000); // drop the wake-up key events
+	}
+	else PWR_waitForWake(); // suspend refused: keep the old screen-off sleep
+#else
 	PWR_waitForWake();
+#endif
 	PWR_exitSleep();
 	PAD_reset();
 }
