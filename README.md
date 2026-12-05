@@ -1,0 +1,58 @@
+# MeuKPGX01
+
+Sistema simples, no estilo MinUI, para o console portátil **KNUP KP-GX01**: ele liga direto na lista de jogos, sem menus enfeitados.
+
+Apesar de anunciado como clone do R36S (Rockchip RK3326), o KP-GX01 usa um **Allwinner A33** (ARM de 32 bits). Por isso os sistemas feitos para o R36S (ArkOS, ROCKNIX, AmberELEC etc.) não funcionam nele.
+
+## Como funciona
+
+O MeuKPGX01 mantém o sistema de fábrica do console (kernel, drivers, serviços de botões/bateria e os emuladores libretro) e troca só a interface: no lugar da EmulationStation entra o **MinUI**, adaptado a partir do [MyMinUI](https://github.com/Turro75/MyMinUI) (plataforma `rg35xx`).
+
+Sistemas configurados: Game Boy, Game Boy Color, Game Boy Advance, NES, Super Nintendo, Mega Drive e PlayStation. As ROMs ficam nas pastas originais do cartão (`roms/gb`, `roms/gbc`, `roms/gba`, `roms/nes`, `roms/snes`, `roms/megadrive`, `roms/psx`).
+
+## Instalação
+
+1. Faça um backup do cartão (por exemplo, com o GNOME Disks).
+2. Gere os arquivos com `./build.sh` (ou use uma versão pronta, quando houver).
+3. Copie o conteúdo de `build/cartao/` para a pasta `roms` da partição de ROMs do cartão.
+4. No console, abra **Ports → MinUI (teste)** para experimentar.
+5. Para ligar sempre no MinUI: **Ports → MinUI - ligar direto no boot**.
+
+## Controles
+
+| Botão | Função |
+|---|---|
+| FN ou Select+Start | menu do jogo (salvar, carregar, sair) |
+| Power (toque) | descanso (tela apagada) |
+| Power (segurar ~1 s) | desligar (salva o jogo antes) |
+| Vol+ / Vol− | volume |
+| Select + Vol± | brilho |
+
+Em **Tools**: Input (teste de botões), Clock, Desligar o console, Voltar ao EmulationStation, Desativar MinUI no boot.
+
+## Voltar ao sistema original
+
+- MinUI → **Tools → Desativar MinUI no boot**; ou
+- pelo PC, crie um arquivo vazio `roms/minui/usar-emulationstation`.
+
+## Compilar
+
+Precisa de Linux com `gcc-arm-linux-gnueabihf`, `make` e `git`:
+
+```sh
+./build.sh
+```
+
+A pasta `sysroot/` traz os cabeçalhos e as bibliotecas SDL2 do próprio console, para o programa compilado bater com o que roda nele.
+
+## Estrutura
+
+- `src/kpgx01/` — plataforma do KP-GX01 (vídeo, botões, energia).
+- `src/all/` — MinUI, minarch (emulação), Input e Clock, vindos do MyMinUI (commit `72ed4f3`), com pequenos ajustes.
+- `pacote/` — scripts e configurações que vão para o cartão.
+- `docs/` — mapa técnico do hardware e anotações do projeto.
+
+## Créditos
+
+- [MinUI](https://github.com/shauninman/MinUI), de Shaun Inman.
+- [MyMinUI](https://github.com/Turro75/MyMinUI), de Turro75.

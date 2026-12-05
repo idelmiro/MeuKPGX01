@@ -1,0 +1,8 @@
+build/
+src/hash.txt
+src/all/minarch/libretro-common/
+src/all/*/build/
+*.o
+src/kpgx01/libmsettings/libmsettings.so
+sysroot/include/msettings.h
+sysroot/lib/libmsettings.so

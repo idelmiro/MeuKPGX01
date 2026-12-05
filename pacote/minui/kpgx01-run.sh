@@ -1,0 +1,34 @@
+#!/bin/bash
+# Mounts /mnt/sdcard (MinUI) over roms/minui, links the stock rom folders
+# and runs the MinUI loop. Used by the Ports launcher and by the boot script.
+BASE=/userdata/roms/minui
+SD=/mnt/sdcard
+ismounted() { awk -v d="$1" '{gsub(/\\040/," ",$2)} $2==d{f=1} END{exit !f}' /proc/mounts; }
+
+mkdir -p "$SD"
+ismounted "$SD" || mount --bind "$BASE" "$SD"
+bindrom() { # $1 stock folder  $2 MinUI folder
+	src="/userdata/roms/$1"; dst="$SD/Roms/$2"
+	[ -d "$src" ] || return
+	mkdir -p "$dst"
+	ismounted "$dst" || mount --bind "$src" "$dst"
+}
+bindrom gb        "Game Boy (GB)"
+bindrom gbc       "Game Boy Color (GBC)"
+bindrom gba       "Game Boy Advance (GBA)"
+bindrom nes       "Nintendo Entertainment System (FC)"
+bindrom snes      "Super Nintendo Entertainment System (SFC)"
+bindrom megadrive "Sega Genesis (MD)"
+bindrom psx       "Sony PlayStation (PS)"
+
+# MinUI handles the Power button itself (tap = sleep, hold = power off).
+# The stock retro-powerkey would suspend the whole system at the same time.
+/etc/init.d/S50powerkey stop >/dev/null 2>&1
+
+chmod +x "$SD"/.system/kpgx01/bin/* "$SD"/.system/kpgx01/paks/MinUI.pak/*.sh 2>/dev/null
+"$SD/.system/kpgx01/paks/MinUI.pak/launch.sh"
+
+/etc/init.d/S50powerkey start >/dev/null 2>&1
+
+for d in "$SD"/Roms/*; do ismounted "$d" && umount "$d"; done
+umount "$SD"
