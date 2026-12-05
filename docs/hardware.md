@@ -17,6 +17,7 @@ Levantado em 05/12/2026 lendo o cartão de fábrica.
 ## Energia
 - `/sys/class/power_supply/battery`, `ac`, `usb`.
 - `retro-powerkey`: ao soltar o Power manda `power-client suspend`; toque longo pede o menu de energia à EmulationStation. O MeuKPGX01 para esse serviço enquanto o MinUI roda.
+- Suspensão real: `echo mem > /sys/power/state` funciona e o Power acorda o console (testado com mais de 10 min). Não há desligamento automático durante a suspensão (decisão do usuário).
 - `power-service`: apaga a tela após 180 s e suspende após 300 s (`system.power_service.*`).
 
 ## Entrada
