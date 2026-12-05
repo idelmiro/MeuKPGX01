@@ -20,6 +20,11 @@ bindrom nes       "Nintendo Entertainment System (FC)"
 bindrom snes      "Super Nintendo Entertainment System (SFC)"
 bindrom megadrive "Sega Genesis (MD)"
 bindrom psx       "Sony PlayStation (PS)"
+bindrom mastersystem "Sega Master System (SMS)"
+bindrom gamegear  "Sega Game Gear (GG)"
+bindrom ngp       "Neo Geo Pocket (NGP)"
+bindrom ngpc      "Neo Geo Pocket Color (NGPC)"
+bindrom fbneo     "FinalBurnNeo (FBN)"
 
 # MinUI handles the Power button itself (tap = sleep, hold = power off).
 # The stock retro-powerkey would suspend the whole system at the same time.

@@ -8,9 +8,24 @@ Apesar de anunciado como clone do R36S (Rockchip RK3326), o KP-GX01 usa um **All
 
 O MeuKPGX01 mantém o sistema de fábrica do console (kernel, drivers, serviços de botões/bateria e os emuladores libretro) e troca só a interface: no lugar da EmulationStation entra o **MinUI**, adaptado a partir do [MyMinUI](https://github.com/Turro75/MyMinUI) (plataforma `rg35xx`).
 
-Sistemas configurados: Game Boy, Game Boy Color, Game Boy Advance, NES, Super Nintendo, Mega Drive e PlayStation. As ROMs ficam nas pastas originais do cartão (`roms/gb`, `roms/gbc`, `roms/gba`, `roms/nes`, `roms/snes`, `roms/megadrive`, `roms/psx`).
+Sistemas configurados: Game Boy, Game Boy Color, Game Boy Advance, NES, Super Nintendo, Mega Drive, Master System, Game Gear, Neo Geo Pocket (Color), Arcade (FBNeo) e PlayStation. As ROMs ficam nas pastas `roms/gb`, `roms/gbc`, `roms/gba`, `roms/nes`, `roms/snes`, `roms/megadrive`, `roms/mastersystem`, `roms/gamegear`, `roms/ngp`, `roms/ngpc`, `roms/fbneo` e `roms/psx`.
 
-## Instalação
+## Imagem própria (recomendado)
+
+O MeuKPGX01 gera uma imagem enxuta a partir do backup do **seu** cartão de fábrica (o sistema de fábrica não é distribuído aqui). Num PC com Linux:
+
+```sh
+# 1. arquivos do MeuKPGX01: cartao.zip da página de versões (ou ./build.sh)
+unzip cartao.zip -d cartao
+# 2. gera a imagem a partir do backup do cartão (o backup não é alterado)
+sudo ferramentas/gerar-imagem.sh KnupConsole.img cartao
+# 3. grava num cartão microSD (TUDO nele será apagado)
+sudo ferramentas/gravar-cartao.sh MeuKPGX01-AAAAMMDD.img.xz /dev/sdX
+```
+
+A imagem tira a EmulationStation e os emuladores que não são usados e liga direto no MinUI. O `gravar-cartao.sh` aumenta a partição de ROMs para o cartão inteiro.
+
+## Instalação sobre o sistema de fábrica
 
 1. Faça um backup do cartão (por exemplo, com o GNOME Disks).
 2. Gere os arquivos com `./build.sh` (ou use uma versão pronta, quando houver).
