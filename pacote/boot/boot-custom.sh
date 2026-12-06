@@ -20,10 +20,11 @@ SEEK=25       # bar at row 300 = 25 strips
 	# MinUI's launch.sh creates /tmp/minui_exec; give up after 60 s anyway
 	while [ ! -e /tmp/minui_exec ] && [ $n -lt 300 ]; do
 		l=$(tail -n 1 /var/run/boot.log 2>/dev/null)
-		s=${l##*/S}; s=${s:0:1}
+		s=${l##*/S}; s=${s:0:2}
+		# S00/S01 set up the sound card and would cut a note: start at S02
 		case "$s" in
-			0) p=10 ;; 1) p=25 ;; 2) p=40 ;; 3) p=50 ;; 4) p=60 ;;
-			5) p=70 ;; 6|7|8) p=80 ;; 9) p=90 ;; *) p=$last ;;
+			00|01) p=$last ;; 0?) p=10 ;; 1?) p=25 ;; 2?) p=40 ;; 3?) p=50 ;; 4?) p=60 ;;
+			5?) p=70 ;; 6?|7?|8?) p=80 ;; 9?) p=90 ;; *) p=$last ;;
 		esac
 		if [ "$p" -gt "$last" ] && [ -f $D/barra-$(printf %03d $p).argb ]; then
 			dd if=$D/barra-$(printf %03d $p).argb of=/dev/fb0 bs=$STRIP seek=$SEEK conv=notrunc 2>/dev/null

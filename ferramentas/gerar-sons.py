@@ -107,10 +107,16 @@ def main():
     # long, slowly fading notes: each one keeps sounding until the next boot
     # step cuts it (boot-custom.sh), so there is no silent gap between steps;
     # the first one is the longest (udev and the card take a few seconds)
+    def long_note(n, ms):
+        return mix(voice('triangle', n, ms, 0.55, attack=30, decay=0.55, vib=0.003),
+                   voice('square', n, ms, 0.07, attack=30, decay=1.2, duty=0.25))
     for pct, n in STEPS:
-        ms = 6000 if pct == 10 else 3500
-        notes[pct] = mix(voice('triangle', n, ms, 0.55, attack=30, decay=0.55, vib=0.003),
-                         voice('square', n, ms, 0.07, attack=30, decay=1.2, duty=0.25))
+        if pct == 10:   # opening: a short pickup note leading into a long C
+            notes[pct] = (mix(voice('triangle', 'G2', 220, 0.5, attack=15, decay=2),
+                              voice('square', 'G2', 220, 0.06, attack=15, decay=3, duty=0.25))
+                          + long_note(n, 6000))
+        else:
+            notes[pct] = long_note(n, 3500)
         wav(os.path.join(OUT, 'nota-%03d.wav' % pct), notes[pct])
 
     swoosh = noise_swoosh(700)
