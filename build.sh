@@ -1,6 +1,7 @@
 #!/bin/bash
 # Builds MeuKPGX01 (MinUI for the KNUP KP-GX01) and assembles the card files.
 # Needs: arm-linux-gnueabihf-gcc (Ubuntu: apt install gcc-arm-linux-gnueabihf), git, make.
+# VERSAO=v1.0 ./build.sh sets the version shown in MinUI (default: the date).
 # Output: build/cartao/  -> copy its contents to the "roms" folder of the card.
 set -e
 cd "$(dirname "$0")"
@@ -24,5 +25,5 @@ mkdir -p "$S/lib"; cp src/kpgx01/libmsettings/libmsettings.so "$S/lib/"
 cp src/all/minput/build/kpgx01/minput.elf "$OUT/minui/Tools/kpgx01/Input.pak/"
 cp src/all/clock/build/kpgx01/clock.elf "$OUT/minui/Tools/kpgx01/Clock.pak/"
 # version screen (FN in the main menu) reads this file: name + commit
-printf "MeuKPGX01 %s\n%s\n" "$(date +%Y.%m.%d)" "$(cat src/hash.txt)" > "$OUT/minui/.system/version.txt"
+printf "MeuKPGX01 %s\n%s\n" "${VERSAO:-$(date +%Y.%m.%d)}" "$(cat src/hash.txt)" > "$OUT/minui/.system/version.txt"
 echo "Pronto: $OUT"
