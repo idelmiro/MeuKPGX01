@@ -1791,6 +1791,13 @@ static int SysInfo_rows(char keys[][32], char vals[][96], char* release, char* c
 	#undef SYSINFO_ADD
 }
 
+// width of a hint group, as GFX_blitButtonGroup draws it
+static int hintGroupWidth(char** pairs) {
+	int ow = 0;
+	for (int i=0; i<2 && pairs[i*2]; i++) ow += SCALE1(BUTTON_MARGIN) + GFX_getButtonWidth(pairs[i*2+1], pairs[i*2]);
+	return ow + SCALE1(BUTTON_MARGIN);
+}
+
 int main (int argc, char *argv[]) {
 	selected_modifier = 0;	
 	if (autoResume()) return 0; // nothing to do	
@@ -2437,34 +2444,40 @@ int main (int argc, char *argv[]) {
 				}
 			
 				// buttons
-				if (show_setting && !GetHDMI()) GFX_blitHardwareHints(screen, show_setting, fancy_mode);
-				else if (can_resume) GFX_blitButtonGroup((char*[]){ "X","RSM",selected_modifier?"Y":"START",selected_modifier?"HIDE":"FAV",  NULL }, 0, screen, 0, fancy_mode);
-				else {
-					if (stack->count>1){
-						GFX_blitButtonGroup((char*[]){ 
-						BTN_SLEEP==BTN_POWER?"PWR":"MENU",
-						BTN_SLEEP==BTN_POWER||simple_mode?pwractionstr:"INFO", selected_modifier?"Y":"START", (selected_modifier?"HIDE":"FAV"), 
-						NULL }, 0, screen, 0, fancy_mode);
-					} else { 
-						GFX_blitButtonGroup((char*[]){ 
-						BTN_SLEEP==BTN_POWER?"PWR":"MENU",
-						BTN_SLEEP==BTN_POWER||simple_mode?pwractionstr:"INFO",  
-						NULL }, 0, screen, 0, fancy_mode);	
-					}
-				}
+				// bottom bar: left and right hint groups. Longer words (Portuguese)
+				// may not fit side by side: then one left hint is left out
+				// (the power hint, or the favorite hint when X resumes).
+				char* right[5] = {NULL};
 				if (total==0) {
-					if (stack->count>1) {
-						GFX_blitButtonGroup((char*[]){ "B","BACK",  NULL }, 0, screen, 1, fancy_mode);
-					}
+					if (stack->count>1) { right[0] = "B"; right[1] = "BACK"; }
 				}
+				else if (stack->count>1) {
+					right[0] = "B"; right[1] = "BACK"; right[2] = "A"; right[3] = selected_modifier?"RUN2":"RUN";
+				}
+				else { right[0] = "A"; right[1] = "OPEN"; }
+				
+				if (show_setting && !GetHDMI()) GFX_blitHardwareHints(screen, show_setting, fancy_mode);
 				else {
-					if (stack->count>1) {
-						GFX_blitButtonGroup((char*[]){ "B","BACK", "A",selected_modifier?"RUN2":"RUN", NULL }, 1, screen, 1, fancy_mode);
+					char* left[5] = {NULL};
+					int drop = 0; // left pair to leave out if needed
+					if (can_resume) {
+						left[0] = "X"; left[1] = "RSM";
+						left[2] = selected_modifier?"Y":"START"; left[3] = selected_modifier?"HIDE":"FAV";
+						drop = 1;
 					}
 					else {
-						GFX_blitButtonGroup((char*[]){ "A","OPEN", NULL }, 0, screen, 1, fancy_mode);
+						left[0] = BTN_SLEEP==BTN_POWER?"PWR":"MENU";
+						left[1] = BTN_SLEEP==BTN_POWER||simple_mode?pwractionstr:"INFO";
+						if (stack->count>1) { left[2] = selected_modifier?"Y":"START"; left[3] = selected_modifier?"HIDE":"FAV"; }
 					}
+					int space = screen->w - SCALE1(2*(PADDING - (PADDING*fancy_mode))) - SCALE1(BUTTON_MARGIN);
+					if (left[2] && hintGroupWidth(left) + hintGroupWidth(right) > space) {
+						if (drop==0) { left[0] = left[2]; left[1] = left[3]; }
+						left[2] = left[3] = NULL;
+					}
+					GFX_blitButtonGroup(left, 0, screen, 0, fancy_mode);
 				}
+				if (right[0]) GFX_blitButtonGroup(right, right[2] ? 1 : 0, screen, 1, fancy_mode);
 			}
 
 			GFX_flip(screen);
