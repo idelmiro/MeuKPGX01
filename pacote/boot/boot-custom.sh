@@ -3,9 +3,9 @@
 # "bash /boot/boot-custom.sh start". Draws the console name and a progress
 # bar on /dev/fb0 and moves the bar as rcS goes through /etc/init.d
 # (it writes each step to /var/run/boot.log). Stops when MinUI starts.
-# Each bar step also plays one note (8-bit): together they are the boot
-# melody, so the last note heard tells how far the boot got. "pronto.wav"
-# plays when MinUI is up.
+# Sound, in three acts like the PlayStation boot: one low note per bar step
+# (the last note heard tells how far the boot got), a "swoosh" only when the
+# ROMs card with MinUI is there, and bells when MinUI is up.
 [ "$1" = start ] || exit 0
 D=/boot/meukpgx01
 [ -f $D/tela-boot.argb ] || exit 0
@@ -16,7 +16,7 @@ SEEK=25       # bar at row 300 = 25 strips
 	for i in $(seq 1 40); do [ -e /dev/fb0 ] && break; sleep 0.05; done
 	echo 0 > /sys/class/graphics/fbcon/cursor_blink 2>/dev/null
 	cat $D/tela-boot.argb > /dev/fb0 2>/dev/null
-	last=0; n=0
+	last=0; n=0; swoosh=""
 	# MinUI's launch.sh creates /tmp/minui_exec; give up after 60 s anyway
 	while [ ! -e /tmp/minui_exec ] && [ $n -lt 300 ]; do
 		l=$(tail -n 1 /var/run/boot.log 2>/dev/null)
@@ -32,9 +32,15 @@ SEEK=25       # bar at row 300 = 25 strips
 				[ $q -gt $last ] && [ $q -le $p ] && aplay -q $D/nota-$(printf %03d $q).wav 2>/dev/null
 			done
 			last=$p
+			if [ $p -ge 90 ] && [ -z "$swoosh" ] && [ -f /userdata/roms/minui/kpgx01-boot.sh ]; then
+				aplay -q $D/swoosh.wav 2>/dev/null; swoosh=1
+			fi
 		fi
 		sleep 0.2; n=$((n+1))
 	done
-	[ -e /tmp/minui_exec ] && aplay -q $D/pronto.wav 2>/dev/null
+	if [ -e /tmp/minui_exec ]; then
+		[ -z "$swoosh" ] && aplay -q $D/swoosh.wav 2>/dev/null
+		aplay -q $D/pronto.wav 2>/dev/null
+	fi
 ) </dev/null >/dev/null 2>&1 &
 exit 0
