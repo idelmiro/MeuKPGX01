@@ -2,7 +2,11 @@
 # Gera a imagem enxuta do MeuKPGX01 a partir do backup do cartão de fábrica.
 #
 # Uso (no PC, como root):
-#   sudo ferramentas/gerar-imagem.sh <backup-do-cartao.img> <pasta-cartao> [saida.img]
+#   sudo ferramentas/gerar-imagem.sh [--publica] <backup-do-cartao.img> <pasta-cartao> [saida.img]
+#
+#   --publica       imagem para distribuir: sem as BIOS (ficam só as pastas
+#                   vazias, com instruções) e sem dados deste console
+#                   (histórico, logs, chaves, ID da máquina, swap)
 #
 #   <pasta-cartao>  arquivos do MeuKPGX01 (build/cartao do build.sh, ou o
 #                   cartao.zip da página de versões do GitHub, descompactado)
@@ -20,6 +24,8 @@
 # Precisa de uns 8 GB livres na pasta da saída (arquivos de trabalho).
 set -euo pipefail
 
+PUBLICA=0
+[ "${1:-}" = --publica ] && { PUBLICA=1; shift; }
 ORIG=${1:-}; CARTAO=${2:-}; OUT=${3:-MeuKPGX01-$(date +%Y%m%d).img}
 ROMS_MB=1024       # ROMs partition in the image (grown when written to a card)
 BOOTP_MB=128       # "rootfs" partition, mounted as /boot (uses ~6 MB)
@@ -167,6 +173,13 @@ for f in scummvm fbneo fbneo-plus flycast amiberry PPSSPPSDL PPSSPP ppsspp_2021 
          drastic hypseus-singe mupen64plus simcoupe fs-uae moonlight kodi kodi.bin vlc mpv; do
 	rm -f "$R/usr/bin/$f"
 done
+if [ $PUBLICA = 1 ]; then
+	# no copyrighted BIOS anywhere in the system
+	find "$R" -type f \( -iname 'scph*.bin' -o -iname 'psxonpsp660.bin' -o -iname 'gba_bios.bin' \
+	     -o -iname 'gb_bios.bin' -o -iname 'gbc_bios.bin' -o -iname 'neogeo.zip' \) -print -delete | sed "s#^$R#  BIOS removida: #"
+	find "$R" -type f -iname '*bios*' ! -path '*/lib/modules/*' ! -name '*.ko' ! -name '*.so*' ! -name '*.py*' ! -name '*.h' \
+	     | sed "s#^$R#  (conferir) #" | head -20
+fi
 after=$(du -sm "$R" | cut -f1)
 echo "sistema: ${before} MB -> ${after} MB (descompactado)"
 mksquashfs "$R" "$WORK/sistema.sqfs" -comp "$COMP" -b "$BS" -noappend -quiet >/dev/null
@@ -183,6 +196,8 @@ if [ -f "$CARTAO/boot/boot-custom.sh" ]; then
 	cp "$CARTAO/boot/boot-custom.sh" "$WORK/mb/boot-custom.sh"
 	rm -rf "$WORK/mb/meukpgx01"; cp -r "$CARTAO/boot/meukpgx01" "$WORK/mb/"
 fi
+# public image: no random seed saved by this console
+[ $PUBLICA = 1 ] && sed -i '/^randomseed=/d' "$WORK/mb/batocera-boot.conf"
 used=$(df -m --output=used "$WORK/mb" | tail -1 | tr -d ' ')
 umount "$WORK/mb"
 [ $(( used * 2 + 32 )) -le $BOOTP_MB ] || BOOTP_MB=$(( used * 2 + 32 ))
@@ -213,7 +228,8 @@ if [ -d "$S/bios" ]; then
 		esac
 	done < <(find "$S/bios" -maxdepth 2 -type f -print0)
 fi
-echo "BIOS levadas para as ROMs: $(cd "$WORK/bios" && find . -type f | sed 's#^\./##' | sort | tr '\n' ' ')"
+if [ $PUBLICA = 1 ]; then echo "imagem pública: as BIOS não entram"
+else echo "BIOS levadas para as ROMs: $(cd "$WORK/bios" && find . -type f | sed 's#^\./##' | sort | tr '\n' ' ')"; fi
 rm -rf "$S"/system-themes "$S"/cores "$S"/cores-info "$S"/bios "$S"/music "$S"/splash "$S"/kodi \
        "$S"/library "$S"/extractions "$S"/recordings "$S"/assets "$S"/shaders "$S"/cheats "$S"/overlays \
        "$S"/joypads "$S"/datebase "$S"/database "$S"/decorations "$S"/themes "$S"/.tmp \
@@ -221,6 +237,21 @@ rm -rf "$S"/system-themes "$S"/cores "$S"/cores-info "$S"/bios "$S"/music "$S"/s
 sed -i '/^system\.es\.atstartup=/d' "$S/system/batocera.conf"
 printf '\n# MeuKPGX01: MinUI no lugar da EmulationStation\nsystem.es.atstartup=0\n' >> "$S/system/batocera.conf"
 cp "$CARTAO/minui/kpgx01-custom.sh" "$S/system/custom.sh"; chmod +x "$S/system/custom.sh"
+if [ $PUBLICA = 1 ]; then
+	# nothing that belongs to this console: machine ID (recreated at boot),
+	# SSH/Bluetooth keys, game history, factory test log, Wi-Fi network, and
+	# the swap file is rewritten with zeros (it can hold pieces of memory)
+	rm -rf "$S"/system/machine-id "$S"/system/ssh "$S"/system/.ssh "$S"/system/bluetooth \
+	       "$S"/system/configs/retroarch/content_history.lpl "$S"/system/configs/factory-test \
+	       "$S"/system/.local/share/recently-used.xbel "$S"/system/.bash_history "$S"/system/.ash_history
+	sed -i -e 's/^wifi\.ssid=.*/wifi.ssid=/' -e 's/^wifi\.key=.*/wifi.key=/' "$S/system/batocera.conf"
+	while IFS= read -r -d '' sw; do
+		sz=$(stat -c %s "$sw")
+		dd if=/dev/zero of="$sw" bs=1M count=$((sz/1048576)) status=none
+		command -v mkswap >/dev/null && mkswap "$sw" >/dev/null 2>&1
+		echo "swap zerado: ${sw#$S/}"
+	done < <(find "$S" -xdev -type f \( -name swapfile -o -name '*.swap' \) -print0)
+fi
 used=$(df -m --output=used "$S" | tail -1 | tr -d ' ')
 { du -sm "$S"/* "$S"/.[!.]* 2>/dev/null || true; } | sort -rn | head -5 | sed "s#$S/#  #"
 umount "$S"
@@ -304,9 +335,19 @@ mkdir -p "$WORK/mr/roms" "$WORK/mr/screenshots" "$WORK/mr/themes"
 cp -r "$CARTAO/minui" "$WORK/mr/roms/"
 rm -rf "$WORK/mr/roms/minui/Tools/kpgx01/Voltar ao EmulationStation.pak" \
        "$WORK/mr/roms/minui/Tools/kpgx01/Desativar MinUI no boot.pak"
-mkdir -p "$WORK/mr/roms/minui/Bios"; cp -r "$WORK/bios/." "$WORK/mr/roms/minui/Bios/"
-# FBNeo looks for the Neo Geo BIOS in <system>/fbneo too
-[ -f "$WORK/bios/FBN/neogeo.zip" ] && { mkdir -p "$WORK/mr/roms/minui/Bios/FBN/fbneo"; cp "$WORK/bios/FBN/neogeo.zip" "$WORK/mr/roms/minui/Bios/FBN/fbneo/"; }
+mkdir -p "$WORK/mr/roms/minui/Bios"
+if [ $PUBLICA = 1 ]; then
+	# BIOS are copyrighted: only the folders, with what goes in each one
+	B="$WORK/mr/roms/minui/Bios"
+	mkdir -p "$B/PS" "$B/GBA" "$B/FBN/fbneo"
+	printf 'Coloque aqui a BIOS do PlayStation (por exemplo scph5501.bin ou scph1001.bin).\nSem ela muitos jogos rodam, mas alguns não.\n' > "$B/PS/LEIA-ME.txt"
+	printf 'Coloque aqui a BIOS do Game Boy Advance: gba_bios.bin (opcional).\n' > "$B/GBA/LEIA-ME.txt"
+	printf 'Coloque aqui (e em fbneo/) a BIOS do Neo Geo: neogeo.zip.\nSem ela os jogos de Neo Geo não abrem.\n' > "$B/FBN/LEIA-ME.txt"
+else
+	cp -r "$WORK/bios/." "$WORK/mr/roms/minui/Bios/"
+	# FBNeo looks for the Neo Geo BIOS in <system>/fbneo too
+	[ -f "$WORK/bios/FBN/neogeo.zip" ] && { mkdir -p "$WORK/mr/roms/minui/Bios/FBN/fbneo"; cp "$WORK/bios/FBN/neogeo.zip" "$WORK/mr/roms/minui/Bios/FBN/fbneo/"; }
+fi
 for d in gb gbc gba nes snes megadrive psx mastersystem gamegear ngp ngpc neogeo fbneo; do
 	mkdir -p "$WORK/mr/roms/$d"
 done

@@ -8,11 +8,22 @@ Apesar de anunciado como clone do R36S (Rockchip RK3326), o KP-GX01 usa um **All
 
 O MeuKPGX01 mantém o sistema de fábrica do console (kernel, drivers, serviços de botões/bateria e os emuladores libretro) e troca só a interface: no lugar da EmulationStation entra o **MinUI**, adaptado a partir do [MyMinUI](https://github.com/Turro75/MyMinUI) (plataforma `rg35xx`).
 
-Sistemas configurados: Game Boy, Game Boy Color, Game Boy Advance, NES, Super Nintendo, Mega Drive, Master System, Game Gear, Neo Geo Pocket (Color), Arcade (FBNeo) e PlayStation. As ROMs ficam nas pastas `roms/gb`, `roms/gbc`, `roms/gba`, `roms/nes`, `roms/snes`, `roms/megadrive`, `roms/mastersystem`, `roms/gamegear`, `roms/ngp`, `roms/ngpc`, `roms/fbneo` e `roms/psx`.
+Sistemas configurados: Game Boy, Game Boy Color, Game Boy Advance, NES, Super Nintendo, Mega Drive, Master System, Game Gear, Neo Geo Pocket (Color), Neo Geo e Arcade (FBNeo) e PlayStation. As ROMs ficam nas pastas `roms/gb`, `roms/gbc`, `roms/gba`, `roms/nes`, `roms/snes`, `roms/megadrive`, `roms/mastersystem`, `roms/gamegear`, `roms/ngp`, `roms/ngpc`, `roms/neogeo`, `roms/fbneo` (outros fliperamas) e `roms/psx`.
 
-## Imagem própria (recomendado)
+## Imagem pronta (recomendado)
 
-O MeuKPGX01 gera uma imagem enxuta a partir do backup do **seu** cartão de fábrica (o sistema de fábrica não é distribuído aqui). Num PC com Linux:
+Na [página de versões](https://github.com/idelmiro/MeuKPGX01/releases) está a imagem `MeuKPGX01-vX.Y.img.xz`, pronta para gravar num cartão microSD de 4 GB ou mais.
+
+- **Linux:** `sudo ferramentas/gravar-cartao.sh MeuKPGX01-vX.Y.img.xz /dev/sdX`. Ele grava e já aumenta a partição de jogos até o fim do cartão.
+- **Windows/Mac:** grave com o [balenaEtcher](https://etcher.balena.io/) ou o Raspberry Pi Imager. Nesse caso a partição de jogos fica com 1 GB.
+
+Depois de gravar, coloque os jogos nas pastas `roms/...` da partição grande do cartão (veja a lista acima) e, se tiver, as BIOS em `roms/minui/Bios` (`PS/` para PlayStation, `GBA/` para Game Boy Advance, `FBN/` e `FBN/fbneo/` para o `neogeo.zip`). A imagem não traz jogos nem BIOS.
+
+A imagem é feita a partir do sistema que vem de fábrica no console (kernel, drivers e a base do Batocera Linux), enxugado: saem a EmulationStation e seus temas, o RetroArch (o MinUI carrega os cores sozinho), os emuladores avulsos (MAME, PPSSPP, ScummVM, Java…), o vídeo e as músicas de abertura, traduções e fontes chinesas/japonesas/coreanas. As partições do sistema também diminuem: a de jogos começa por volta de 1 GB no cartão (no de fábrica eram uns 6 GB).
+
+## Gerar a imagem a partir do seu cartão
+
+Também dá para gerar a imagem a partir do backup do **seu** cartão de fábrica, num PC com Linux:
 
 ```sh
 # 1. arquivos do MeuKPGX01: cartao.zip da página de versões (ou ./build.sh)
@@ -23,9 +34,7 @@ sudo ferramentas/gerar-imagem.sh KnupConsole.img cartao
 sudo ferramentas/gravar-cartao.sh MeuKPGX01-AAAAMMDD.img.xz /dev/sdX
 ```
 
-A imagem liga direto no MinUI e fica só com o que ele usa: saem a EmulationStation e seus temas, o RetroArch (o MinUI carrega os cores sozinho), os emuladores avulsos (MAME, PPSSPP, ScummVM, Java…), o vídeo e as músicas de abertura, traduções e fontes chinesas/japonesas/coreanas. As partições do sistema também diminuem, então a de ROMs começa por volta de 1 GB no cartão (no de fábrica eram uns 6 GB). As BIOS que o MinUI usa (PS1, GBA, Neo Geo) vão para `minui/Bios`. O `gravar-cartao.sh` aumenta a partição de ROMs para o cartão inteiro.
-
-Para ver o que ocupa espaço em cada partição de uma imagem: `sudo ferramentas/medir-sistema.sh imagem.img`.
+Assim, as BIOS que estiverem no cartão de fábrica (PS1, GBA, Neo Geo) já vão para `minui/Bios`. Com `--publica` (`gerar-imagem.sh --publica ...`) sai a imagem para distribuir: sem BIOS e sem dados do console (histórico, logs, chaves, ID da máquina, swap). `ferramentas/separar-roms.sh` copia uma seleção de jogos de arcade do backup, e `ferramentas/medir-sistema.sh` mostra o que ocupa espaço em cada partição.
 
 ## Instalação sobre o sistema de fábrica
 
@@ -81,3 +90,7 @@ A pasta `sysroot/` traz os cabeçalhos e as bibliotecas SDL2 do próprio console
 
 - [MinUI](https://github.com/shauninman/MinUI), de Shaun Inman.
 - [MyMinUI](https://github.com/Turro75/MyMinUI), de Turro75.
+- [Batocera Linux](https://batocera.org/), base do sistema de fábrica do console.
+- Fonte da tela de boot: [Nunito](https://fonts.google.com/specimen/Nunito) (licença OFL).
+
+O MeuKPGX01 é um projeto pessoal, sem ligação com a KNUP. Não acompanha jogos nem BIOS: use só cópias de jogos que você tem.
