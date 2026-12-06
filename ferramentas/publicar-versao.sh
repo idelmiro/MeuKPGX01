@@ -1,9 +1,9 @@
 #!/bin/bash
-# Anexa a imagem completa a uma versão do MeuKPGX01 já publicada no GitHub.
+# Publica uma versão do MeuKPGX01 no GitHub com a imagem completa.
 #
-# A versão em si (texto + cartao.zip) é criada pelo GitHub Actions quando a
-# tag vX.Y é enviada ao repositório. A imagem é gerada no PC, a partir do
-# backup do cartão de fábrica, por isso é anexada depois, com este script.
+# Se a versão ainda não existe, cria (com a tag vX.Y e o texto de
+# docs/versao-vX.Y.md); o GitHub Actions, disparado pela tag nova, compila o
+# MinUI e acrescenta o cartao.zip. Se ela já existe, só anexa a imagem.
 #
 # Uso (no PC, SEM sudo, com o gh logado na conta dona do repositório):
 #   ferramentas/publicar-versao.sh <versão> <imagem.img.xz>
@@ -21,7 +21,6 @@ die() { echo "ERRO: $*" >&2; exit 1; }
 case "$IMG" in *.img.xz) ;; *) die "a imagem deve ser o arquivo .img.xz" ;; esac
 command -v gh >/dev/null || die "falta o gh (GitHub CLI). No Bazzite: brew install gh ; depois: gh auth login"
 gh auth status >/dev/null 2>&1 || die "o gh não está logado. Rode: gh auth login"
-gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1 || die "a versão $TAG ainda não existe no GitHub"
 echo "Conferindo a imagem..."; xz -t "$IMG" || die "a imagem está corrompida"
 
 WORK=$(mktemp -d); trap 'rm -rf "$WORK"' EXIT
@@ -29,5 +28,14 @@ NAME="MeuKPGX01-$TAG.img.xz"
 ln -s "$(realpath "$IMG")" "$WORK/$NAME"
 (cd "$WORK" && sha256sum "$NAME") > "$WORK/$NAME.sha256"
 cat "$WORK/$NAME.sha256"
-gh release upload "$TAG" --repo "$REPO" --clobber "$WORK/$NAME" "$WORK/$NAME.sha256"
+if gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1; then
+	gh release upload "$TAG" --repo "$REPO" --clobber "$WORK/$NAME" "$WORK/$NAME.sha256"
+else
+	# creates the tag on main too; the GitHub Actions run started by the new
+	# tag then adds the cartao.zip to this same version
+	NOTES="$(cd "$(dirname "$0")/.." && pwd)/docs/versao-$TAG.md"
+	[ -f "$NOTES" ] || { NOTES="$WORK/notas.md"; echo "MeuKPGX01 $TAG para o KNUP KP-GX01." > "$NOTES"; }
+	gh release create "$TAG" --repo "$REPO" --target main --title "MeuKPGX01 $TAG" --notes-file "$NOTES" \
+		"$WORK/$NAME" "$WORK/$NAME.sha256"
+fi
 echo "Pronto: https://github.com/$REPO/releases/tag/$TAG"
