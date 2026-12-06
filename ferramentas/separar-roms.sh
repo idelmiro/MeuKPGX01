@@ -105,7 +105,6 @@ fbneo|uccops.zip|Undercover Cops
 fbneo|nslasher.zip|Night Slashers
 fbneo|rtypeleo.zip|R-Type Leo
 fbneo|raidendx.zip|Raiden DX
-fbneo|ddpdoj.zip|DoDonPachi Dai-Ou-Jou|ddp3.zip:DoDonPachi III
 fbneo|bgaregga.zip|Battle Garegga
 fbneo|outzone.zip|Out Zone
 fbneo|metalb.zip|Metal Black
