@@ -5,8 +5,9 @@ voices: square, 4-bit triangle and LFSR noise. 8-bit unsigned PCM WAV.
 
 Usage: gerar-sons.py            (from the repository root)
 Writes into pacote/boot/meukpgx01/:
-  nota-NNN.wav    act 1: one low note per boot step (NNN = bar percent); the
-                  last note heard tells how far the boot got
+  nota-NNN.wav    act 1: one low note per boot step (NNN = bar percent), long
+                  and fading, cut by the next step; the last note heard tells
+                  how far the boot got
   swoosh.wav      act 2: only when the ROMs card with MinUI was found
                   (like the PlayStation swoosh, only with a good disc)
   pronto.wav      act 3: bells, MinUI is up
@@ -103,9 +104,13 @@ STEPS = [(10, 'C3'), (25, 'G3'), (40, 'C4'), (50, 'E4'), (60, 'G4'), (70, 'A4'),
 def main():
     os.makedirs(OUT, exist_ok=True)
     notes = {}
+    # long, slowly fading notes: each one keeps sounding until the next boot
+    # step cuts it (boot-custom.sh), so there is no silent gap between steps;
+    # the first one is the longest (udev and the card take a few seconds)
     for pct, n in STEPS:
-        notes[pct] = mix(voice('triangle', n, 260, 0.55, attack=30, decay=3),
-                         voice('square', n, 260, 0.08, attack=30, decay=5, duty=0.25))
+        ms = 6000 if pct == 10 else 3500
+        notes[pct] = mix(voice('triangle', n, ms, 0.55, attack=30, decay=0.55, vib=0.003),
+                         voice('square', n, ms, 0.07, attack=30, decay=1.2, duty=0.25))
         wav(os.path.join(OUT, 'nota-%03d.wav' % pct), notes[pct])
 
     swoosh = noise_swoosh(700)
@@ -132,8 +137,14 @@ def main():
 
     # preview: a normal boot, then the two errors
     seq = []
+    gaps = {10: 3500, 25: 3000, 40: 600, 50: 400, 60: 900, 70: 500, 80: 300, 90: 700}  # ms, measured boot
     for pct, _ in STEPS:
-        seq += notes[pct] + silence(120)
+        cut = int(RATE * gaps[pct] / 1000)
+        part = notes[pct][:cut]
+        fade = min(len(part), 300)
+        for i in range(fade):
+            part[len(part) - fade + i] *= 1 - i / fade
+        seq += part
     seq += swoosh + pronto + silence(1200) + erro_roms + silence(1000) + erro_minui
     os.makedirs(os.path.join(ROOT, 'docs'), exist_ok=True)
     wav(os.path.join(ROOT, 'docs/melodia-boot.wav'), seq)

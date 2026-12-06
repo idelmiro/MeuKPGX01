@@ -16,7 +16,7 @@ SEEK=25       # bar at row 300 = 25 strips
 	for i in $(seq 1 40); do [ -e /dev/fb0 ] && break; sleep 0.05; done
 	echo 0 > /sys/class/graphics/fbcon/cursor_blink 2>/dev/null
 	cat $D/tela-boot.argb > /dev/fb0 2>/dev/null
-	last=0; n=0; swoosh=""
+	last=0; n=0; swoosh=""; play=""
 	# MinUI's launch.sh creates /tmp/minui_exec; give up after 60 s anyway
 	while [ ! -e /tmp/minui_exec ] && [ $n -lt 300 ]; do
 		l=$(tail -n 1 /var/run/boot.log 2>/dev/null)
@@ -27,17 +27,25 @@ SEEK=25       # bar at row 300 = 25 strips
 		esac
 		if [ "$p" -gt "$last" ] && [ -f $D/barra-$(printf %03d $p).argb ]; then
 			dd if=$D/barra-$(printf %03d $p).argb of=/dev/fb0 bs=$STRIP seek=$SEEK conv=notrunc 2>/dev/null
-			# every note up to this step, in order (steps passed in one poll included)
+			# every note up to this step, in order; each one keeps sounding
+			# until the next step cuts it, so there is no silent gap
 			for q in 10 25 40 50 60 70 80 90; do
-				[ $q -gt $last ] && [ $q -le $p ] && aplay -q $D/nota-$(printf %03d $q).wav 2>/dev/null
+				if [ $q -gt $last ] && [ $q -le $p ]; then
+					[ -n "$play" ] && kill $play 2>/dev/null
+					aplay -q $D/nota-$(printf %03d $q).wav 2>/dev/null & play=$!
+					[ $q -lt $p ] && sleep 0.25
+				fi
 			done
 			last=$p
 			if [ $p -ge 90 ] && [ -z "$swoosh" ] && [ -f /userdata/roms/minui/kpgx01-boot.sh ]; then
+				sleep 0.4   # let the last note be heard before the swoosh
+				[ -n "$play" ] && kill $play 2>/dev/null; play=""
 				aplay -q $D/swoosh.wav 2>/dev/null; swoosh=1
 			fi
 		fi
 		sleep 0.2; n=$((n+1))
 	done
+	[ -n "$play" ] && kill $play 2>/dev/null
 	if [ -e /tmp/minui_exec ]; then
 		[ -z "$swoosh" ] && aplay -q $D/swoosh.wav 2>/dev/null
 		aplay -q $D/pronto.wav 2>/dev/null
