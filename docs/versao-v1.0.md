@@ -19,6 +19,6 @@ Primeira versão do **MeuKPGX01** para o console portátil **KNUP KP-GX01** (All
 ### Arquivos
 - `MeuKPGX01-v1.0.img.xz`: imagem completa para gravar no cartão.
 - `MeuKPGX01-v1.0-cartao.zip`: só o MinUI e os scripts (para atualizar um cartão ou gerar a imagem a partir do seu próprio backup).
-- `SHA256SUMS.txt`: somas para conferir os downloads.
+- `MeuKPGX01-v1.0.img.xz.sha256`: soma para conferir o download da imagem.
 
 Não acompanha jogos nem BIOS. Projeto pessoal, sem ligação com a KNUP.
