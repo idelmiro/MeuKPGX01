@@ -69,6 +69,10 @@ LOG=/tmp/kpgx01-tela-boot.log
 # forced power-off can leave the FAT broken, and the kernel then puts it in
 # read-only mode, so MinUI could not save anything.
 ROMSDEV=/dev/mmcblk0p7
+# A card written with balenaEtcher (or similar) has a 1 GB games partition and
+# the rest of the card unused: grow it to the whole card (first boot only;
+# may restart the console once). Log in /tmp/kpgx01-expandir.log.
+[ -f $D/expandir-jogos.sh ] && bash $D/expandir-jogos.sh mmcblk0 7
 if [ -b $ROMSDEV ] && [ -x /sbin/fsck.fat ]; then
 	t0=$(cut -d' ' -f1 /proc/uptime)
 	/sbin/fsck.fat -a $ROMSDEV > /tmp/kpgx01-fsck.log 2>&1

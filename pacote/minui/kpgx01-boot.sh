@@ -16,8 +16,11 @@ echo "boot start $(date)"
 	echo "--- dmesg fim"; dmesg 2>/dev/null | tail -5
 	echo "--- tela de boot"; cat /tmp/kpgx01-tela-boot.log 2>/dev/null
 	echo "--- fsck ROMs"; cat /tmp/kpgx01-fsck.log 2>/dev/null
+	echo "--- partição de jogos"; cat /tmp/kpgx01-expandir.log 2>/dev/null
 	echo "--- montagens"; grep mmcblk0p7 /proc/mounts
 } > $MINUI/boot-tempos.txt 2>&1
+# the games partition is grown only once: keep that log
+[ -s /tmp/kpgx01-expandir.log ] && cat /tmp/kpgx01-expandir.log >> $MINUI/.expandir-jogos.log
 cp /tmp/kpgx01-fb-uboot.raw $MINUI/ 2>/dev/null
 
 HAS_ES=0

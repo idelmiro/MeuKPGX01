@@ -15,7 +15,7 @@ Sistemas configurados: Game Boy, Game Boy Color, Game Boy Advance, NES, Super Ni
 Na [página de versões](https://github.com/idelmiro/MeuKPGX01/releases) está a imagem `MeuKPGX01-vX.Y.img.xz`, pronta para gravar num cartão microSD de 4 GB ou mais.
 
 - **Linux:** `sudo ferramentas/gravar-cartao.sh MeuKPGX01-vX.Y.img.xz /dev/sdX`. Ele grava e já aumenta a partição de jogos até o fim do cartão.
-- **Windows/Mac:** grave com o [balenaEtcher](https://etcher.balena.io/) ou o Raspberry Pi Imager. Nesse caso a partição de jogos fica com 1 GB.
+- **Windows/Mac:** grave com o [balenaEtcher](https://etcher.balena.io/) ou o Raspberry Pi Imager. Na primeira vez que o console liga, ele aumenta sozinho a partição de jogos até o fim do cartão (pode reiniciar uma vez; leva alguns segundos).
 
 Depois de gravar, coloque os jogos nas pastas `roms/...` da partição grande do cartão (veja a lista acima) e, se tiver, as BIOS em `roms/minui/Bios` (`PS/` para PlayStation, `GBA/` para Game Boy Advance, `FBN/` e `FBN/fbneo/` para o `neogeo.zip`). A imagem não traz jogos nem BIOS.
 

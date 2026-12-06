@@ -4,7 +4,7 @@ Primeira versão do **MeuKPGX01** para o console portátil **KNUP KP-GX01** (All
 1. Baixe `MeuKPGX01-v1.0.img.xz`.
 2. Grave num cartão microSD de 4 GB ou mais:
    - **Linux:** `sudo ferramentas/gravar-cartao.sh MeuKPGX01-v1.0.img.xz /dev/sdX` (aumenta a partição de jogos até o fim do cartão);
-   - **Windows/Mac:** balenaEtcher ou Raspberry Pi Imager (a partição de jogos fica com 1 GB).
+   - **Windows/Mac:** balenaEtcher ou Raspberry Pi Imager. Na primeira vez que liga, o console aumenta sozinho a partição de jogos até o fim do cartão (pode reiniciar uma vez).
 3. Copie seus jogos para as pastas `roms/gb`, `roms/gba`, `roms/snes`, `roms/psx` etc. da partição grande do cartão, e as BIOS (se tiver) para `roms/minui/Bios`.
 
 ### O que tem
