@@ -33,6 +33,15 @@ A imagem tira a EmulationStation e os emuladores que não são usados e liga dir
 4. No console, abra **Ports → MinUI (teste)** para experimentar.
 5. Para ligar sempre no MinUI: **Ports → MinUI - ligar direto no boot**.
 
+## Tela e som de boot
+
+Ao ligar aparece o nome do console e uma barra de progresso. A cada etapa do boot toca uma nota (8 bits); juntas formam a melodia de abertura, e a última nota ouvida mostra até onde o boot chegou. Sons de erro:
+
+- três notas descendo: cartão de ROMs (com o MinUI) não encontrado;
+- duas notas e uma longa: o MinUI falhou 3 vezes e o console vai desligar.
+
+Prévia em `docs/melodia-boot.wav`. Para atualizar um cartão que já tem o MeuKPGX01 sem apagar os jogos: `sudo ferramentas/atualizar-cartao.sh cartao /dev/sdX`.
+
 ## Controles
 
 | Botão | Função |

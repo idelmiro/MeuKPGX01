@@ -46,5 +46,6 @@ for try in 1 2 3; do
 	sleep 1
 done
 echo "minui keeps failing, powering off $(date)"
+aplay -q /boot/meukpgx01/erro-minui.wav 2>/dev/null
 sync
 poweroff

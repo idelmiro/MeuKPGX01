@@ -3,6 +3,9 @@
 # "bash /boot/boot-custom.sh start". Draws the console name and a progress
 # bar on /dev/fb0 and moves the bar as rcS goes through /etc/init.d
 # (it writes each step to /var/run/boot.log). Stops when MinUI starts.
+# Each bar step also plays one note (8-bit): together they are the boot
+# melody, so the last note heard tells how far the boot got. "pronto.wav"
+# plays when MinUI is up.
 [ "$1" = start ] || exit 0
 D=/boot/meukpgx01
 [ -f $D/tela-boot.argb ] || exit 0
@@ -24,9 +27,14 @@ SEEK=25       # bar at row 300 = 25 strips
 		esac
 		if [ "$p" -gt "$last" ] && [ -f $D/barra-$(printf %03d $p).argb ]; then
 			dd if=$D/barra-$(printf %03d $p).argb of=/dev/fb0 bs=$STRIP seek=$SEEK conv=notrunc 2>/dev/null
+			# every note up to this step, in order (steps passed in one poll included)
+			for q in 10 25 40 50 60 70 80 90; do
+				[ $q -gt $last ] && [ $q -le $p ] && aplay -q $D/nota-$(printf %03d $q).wav 2>/dev/null
+			done
 			last=$p
 		fi
 		sleep 0.2; n=$((n+1))
 	done
+	[ -e /tmp/minui_exec ] && aplay -q $D/pronto.wav 2>/dev/null
 ) </dev/null >/dev/null 2>&1 &
 exit 0
