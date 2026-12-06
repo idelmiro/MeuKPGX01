@@ -805,7 +805,7 @@ void PLAT_enableBacklight(int enable) {
 static void show_poweroff_screen(void) {
 	char path[256];
 	const char* sd = getenv("SDCARD_PATH");
-	snprintf(path, sizeof(path), "%s/.system/res/desligando.argb", sd ? sd : "/mnt/sdcard");
+	snprintf(path, sizeof(path), "%s/.system/res/desligando%s.argb", sd ? sd : "/mnt/sdcard", LANG_isPT() ? "" : "-en");
 	FILE* f = fopen(path, "rb");
 	if (!f || !vid.fbmmap) { if (f) fclose(f); return; }
 	int page_size = vid.vinfo.yres * vid.finfo.line_length;

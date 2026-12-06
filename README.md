@@ -51,7 +51,9 @@ Para atualizar um cartão que já tem o MeuKPGX01 sem apagar os jogos: `sudo fer
 | Vol+ / Vol− | volume |
 | Select + Vol± | brilho |
 
-Em **Tools**: Input (teste de botões), Clock, Desligar o console, Voltar ao EmulationStation, Desativar MinUI no boot.
+Em **Ferramentas** (Tools): Testar controles, Relógio, Desligar o console, **Idioma - Language** (troca a interface entre português e inglês), Voltar ao EmulationStation e Desativar MinUI no boot (essas duas só na instalação sobre o sistema de fábrica).
+
+A interface vem em português. As opções que vêm de dentro de cada emulador (core) continuam em inglês.
 
 ## Voltar ao sistema original
 

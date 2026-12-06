@@ -631,6 +631,7 @@ void GFX_blitButton(char* hint, char*button, SDL_Surface* dst, SDL_Rect* dst_rec
 	SDL_FreeSurface(text);
 }
 void GFX_blitMessage(TTF_Font* font, char* msg, SDL_Surface* dst, SDL_Rect* dst_rect) {
+	msg = (char*)TR(msg); // whole multi-line text, before splitting
 	if (!dst_rect) dst_rect = &(SDL_Rect){0,0,dst->w,dst->h};
 	
 	// LOG_info("GFX_blitMessage: %p (%ix%i)", dst, dst_rect->w,dst_rect->h);
@@ -827,6 +828,7 @@ int GFX_blitButtonGroup(char** pairs, int primary, SDL_Surface* dst, int align_r
 
 #define MAX_TEXT_LINES 16
 void GFX_sizeText(TTF_Font* font, char* str, int leading, int* w, int* h) {
+	str = (char*)TR(str); // whole multi-line text, before splitting
 	char* lines[MAX_TEXT_LINES];
 	int count = 0;
 
@@ -861,6 +863,7 @@ void GFX_sizeText(TTF_Font* font, char* str, int leading, int* w, int* h) {
 	*w = mw;
 }
 void GFX_blitText(TTF_Font* font, char* str, int leading, SDL_Color color, SDL_Surface* dst, SDL_Rect* dst_rect) {
+	str = (char*)TR(str); // whole multi-line text, before splitting
 	if (dst_rect==NULL) dst_rect = &(SDL_Rect){0,0,dst->w,dst->h};
 	
 	char* lines[MAX_TEXT_LINES];
@@ -3742,3 +3745,5 @@ int scale_mat_sharp_bilinear_565_to_8888_neon_abgr(
     free(x_lut);
     return 0;
 }
+
+#include "i18n.inc"

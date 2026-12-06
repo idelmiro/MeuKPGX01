@@ -1134,7 +1134,7 @@ static Array* getDiscs(char* path){
 				Entry* entry = Entry_new(disc_path, ENTRY_ROM);
 				free(entry->name);
 				char name[16];
-				sprintf(name, "Disc %i", disc);
+				sprintf(name, TR("Disc %i"), disc);
 				entry->name = strdup(name);
 				Array_push(entries, entry);
 			}
@@ -1720,20 +1720,20 @@ static long SysInfo_readLong(const char* path) {
 	fclose(f);
 	return buf[0] ? atol(buf) : -1;
 }
-// "1,5 GB": decimal units with a comma, as written in Brazil
+// "1,5 GB": decimal units (with a comma in Portuguese)
 static void SysInfo_size(char* out, double bytes) {
 	if (bytes >= 1e9) sprintf(out, "%.1f GB", bytes/1e9);
 	else sprintf(out, "%.0f MB", bytes/1e6);
 	char* dot = strchr(out, '.');
-	if (dot) *dot = ',';
+	if (dot && LANG_isPT()) *dot = ',';
 }
 static int SysInfo_rows(char keys[][32], char vals[][96], char* release, char* commit, char* mode, int online) {
 	int n = 0;
 	#define SYSINFO_ADD(k, ...) do { if (n<SYSINFO_MAX) { snprintf(keys[n], 32, "%s", k); snprintf(vals[n], 96, __VA_ARGS__); n++; } } while (0)
 	
-	SYSINFO_ADD("Sistema", "%s", release);
+	SYSINFO_ADD("System", "%s", release);
 	SYSINFO_ADD("Commit", "%s", commit);
-	SYSINFO_ADD("Modelo", "%s", PLAT_getModel());
+	SYSINFO_ADD("Model", "%s", PLAT_getModel());
 	
 	// processor: cores and top clock
 	long cores = sysconf(_SC_NPROCESSORS_CONF);
@@ -1741,10 +1741,10 @@ static int SysInfo_rows(char keys[][32], char vals[][96], char* release, char* c
 	char clock[32] = "";
 	if (khz>0) sprintf(clock, ", %ld MHz", khz/1000);
 #ifdef KPGX01
-	SYSINFO_ADD("Processador", "Allwinner A33, %ldx Cortex-A7%s", cores, clock);
-	SYSINFO_ADD("Gráficos", "Mali-400 MP2");
+	SYSINFO_ADD("Processor", "Allwinner A33, %ldx Cortex-A7%s", cores, clock);
+	SYSINFO_ADD("Graphics", "Mali-400 MP2");
 #else
-	SYSINFO_ADD("Processador", "%ld núcleos%s", cores, clock);
+	SYSINFO_ADD("Processor", TR("%ld cores%s"), cores, clock);
 #endif
 	
 	// memory: installed size (MemTotal rounded up to a power of two) and free
@@ -1761,30 +1761,30 @@ static int SysInfo_rows(char keys[][32], char vals[][96], char* release, char* c
 		fclose(f);
 		if (avail<0) avail = freek + buffers + cached; // old kernels have no MemAvailable
 		long mb = 64; while (mb*1024 < total) mb *= 2;
-		SYSINFO_ADD("Memória", "%ld MB (%ld MB livres)", mb, avail/1024);
+		SYSINFO_ADD("Memory", TR("%ld MB (%ld MB free)"), mb, avail/1024);
 	}
 	
 	// the microSD card, and the space for games (the ROMs partition)
 	long sectors = SysInfo_readLong("/sys/block/mmcblk0/size");
 	if (sectors>0) {
 		char size[32]; SysInfo_size(size, sectors*512.0);
-		SYSINFO_ADD("Cartão", "microSD de %s", size);
+		SYSINFO_ADD("Card", TR("%s microSD"), size);
 	}
 	struct statvfs st;
 	if (statvfs(SDCARD_PATH, &st)==0) {
 		char freestr[32], totalstr[32];
 		SysInfo_size(freestr, (double)st.f_bavail*st.f_frsize);
 		SysInfo_size(totalstr, (double)st.f_blocks*st.f_frsize);
-		SYSINFO_ADD("Jogos", "%s livres de %s", freestr, totalstr);
+		SYSINFO_ADD("Games", TR("%s free of %s"), freestr, totalstr);
 	}
 	
-	SYSINFO_ADD("Tela", "%dx%d", FIXED_WIDTH, FIXED_HEIGHT);
+	SYSINFO_ADD("Screen", "%dx%d", FIXED_WIDTH, FIXED_HEIGHT);
 	struct utsname u;
 	if (uname(&u)==0) SYSINFO_ADD("Kernel", "Linux %s", u.release);
-	SYSINFO_ADD("Modo", "%s", mode);
+	SYSINFO_ADD("Mode", "%s", mode);
 	if (online) {
 		char* ip = PLAT_getIPAddress();
-		SYSINFO_ADD("Rede", "%s", ip ? ip : "");
+		SYSINFO_ADD("Network", "%s", ip ? ip : "");
 		if (ip) free(ip);
 	}
 	return n;

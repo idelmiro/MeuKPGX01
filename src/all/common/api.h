@@ -3,6 +3,15 @@
 #include "sdl.h"
 #include "platform.h"
 
+// MeuKPGX01: interface language (see i18n.inc). Every text drawn with these
+// two SDL_ttf calls is translated on the way.
+int LANG_isPT(void);
+const char* TR(const char* s);
+SDL_Surface* TR_RenderUTF8_Blended(TTF_Font* font, const char* text, SDL_Color fg);
+int TR_SizeUTF8(TTF_Font* font, const char* text, int* w, int* h);
+#define TTF_RenderUTF8_Blended(f,t,c) TR_RenderUTF8_Blended(f,t,c)
+#define TTF_SizeUTF8(f,t,w,h) TR_SizeUTF8(f,t,w,h)
+
 ///////////////////////////////
 
 enum {

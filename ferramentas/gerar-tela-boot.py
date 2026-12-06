@@ -69,6 +69,8 @@ def main():
     os.makedirs(res, exist_ok=True)
     open(os.path.join(res, 'desligando.argb'), 'wb').write(argb(off))
     off.save(os.path.join(ROOT, 'docs/tela-desligando.png'))
+    # same screen in English (Tools > Idioma - Language)
+    open(os.path.join(res, 'desligando-en.argb'), 'wb').write(argb(frame(0, bar=False, sub='Shutting down...')))
 
 
 if __name__ == '__main__':
