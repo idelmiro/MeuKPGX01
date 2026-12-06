@@ -305,7 +305,9 @@ cp -r "$CARTAO/minui" "$WORK/mr/roms/"
 rm -rf "$WORK/mr/roms/minui/Tools/kpgx01/Voltar ao EmulationStation.pak" \
        "$WORK/mr/roms/minui/Tools/kpgx01/Desativar MinUI no boot.pak"
 mkdir -p "$WORK/mr/roms/minui/Bios"; cp -r "$WORK/bios/." "$WORK/mr/roms/minui/Bios/"
-for d in gb gbc gba nes snes megadrive psx mastersystem gamegear ngp ngpc fbneo; do
+# FBNeo looks for the Neo Geo BIOS in <system>/fbneo too
+[ -f "$WORK/bios/FBN/neogeo.zip" ] && { mkdir -p "$WORK/mr/roms/minui/Bios/FBN/fbneo"; cp "$WORK/bios/FBN/neogeo.zip" "$WORK/mr/roms/minui/Bios/FBN/fbneo/"; }
+for d in gb gbc gba nes snes megadrive psx mastersystem gamegear ngp ngpc neogeo fbneo; do
 	mkdir -p "$WORK/mr/roms/$d"
 done
 cp "$CARTAO/../README.md" "$WORK/mr/LEIA-ME.md" 2>/dev/null || true

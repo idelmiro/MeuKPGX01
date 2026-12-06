@@ -24,7 +24,8 @@ bindrom mastersystem "Sega Master System (SMS)"
 bindrom gamegear  "Sega Game Gear (GG)"
 bindrom ngp       "Neo Geo Pocket (NGP)"
 bindrom ngpc      "Neo Geo Pocket Color (NGPC)"
-bindrom fbneo     "FinalBurnNeo (FBN)"
+bindrom neogeo    "Neo Geo (FBN)"
+bindrom fbneo     "Arcade (FBN)"
 
 # MinUI handles the Power button itself (tap = sleep, hold = power off).
 # The stock retro-powerkey would suspend the whole system at the same time.
