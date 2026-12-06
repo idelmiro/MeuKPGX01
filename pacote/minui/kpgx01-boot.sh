@@ -14,7 +14,9 @@ echo "boot start $(date)"
 	echo "--- rcS (/var/run/boot.log)"; cat /var/run/boot.log 2>/dev/null
 	echo "--- kernel"; dmesg 2>/dev/null | grep -E "Freeing|init|mmc0|Run /|Kernel command" | head -20
 	echo "--- dmesg fim"; dmesg 2>/dev/null | tail -5
+	echo "--- tela de boot"; cat /tmp/kpgx01-tela-boot.log 2>/dev/null
 } > $MINUI/boot-tempos.txt 2>&1
+cp /tmp/kpgx01-fb-uboot.raw $MINUI/ 2>/dev/null
 
 HAS_ES=0
 command -v emulationstation-standalone >/dev/null 2>&1 && [ -x /usr/bin/emulationstation ] && HAS_ES=1
@@ -31,6 +33,7 @@ if [ "$HAS_ES" = 1 ]; then
 	if [ ! -f "$MINUI/usar-emulationstation" ] && [ -f "$MINUI/.system/kpgx01/bin/minui.elf" ]; then
 		run_minui
 	fi
+	[ -f /tmp/kpgx01-poweroff ] && exit 0
 	echo "starting emulationstation $(date)"
 	. /etc/profile.d/xdg.sh 2>/dev/null
 	. /etc/profile.d/dbus.sh 2>/dev/null
@@ -46,6 +49,5 @@ for try in 1 2 3; do
 	sleep 1
 done
 echo "minui keeps failing, powering off $(date)"
-aplay -q /boot/meukpgx01/erro-minui.wav 2>/dev/null
 sync
 poweroff

@@ -58,21 +58,26 @@ int main(int argc , char* argv[]) {
 	int select_cursor = 0;
 	int show_24hour = exists(USERDATA_PATH "/show_24hour");
 	
-	time_t t;
+	time_t t = time(NULL);
 	//for some unknown reasons the MM+ doesn't get the current rtc time with time(NULL) but the time restarts at last shutdown instant.
 	// on rg35xx instead time(NULL) reports the current rtc, the code below is to ensure to get the time_t by reading the epoch value from rtc file in sys filesystem.
 	// now MM+ acts like rg35xx
 	if (exists("/sys/class/rtc/rtc0/since_epoch")) {	 
 		FILE *file = fopen("/sys/class/rtc/rtc0/since_epoch", "r");
 		if (file!=NULL) {
-			fscanf(file, "%ld", &t);
+			// time_t is 64-bit here: reading it with %ld left half of it
+			// uninitialised, localtime() returned NULL and the tool crashed
+			long long epoch = 0;
+			if (fscanf(file, "%lld", &epoch)==1 && epoch>0) t = (time_t)epoch;
 			fclose(file);
 		}
 	} else {
 		t = time(NULL);
 	}
 
-	struct tm tm = *localtime(&t);
+	struct tm* lt = localtime(&t);
+	if (!lt) { t = 0; lt = localtime(&t); }
+	struct tm tm = *lt;
 	
 	int32_t day_selected = tm.tm_mday;
 	int32_t month_selected = tm.tm_mon + 1;

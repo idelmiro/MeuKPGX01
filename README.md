@@ -33,17 +33,11 @@ A imagem tira a EmulationStation e os emuladores que não são usados e liga dir
 4. No console, abra **Ports → MinUI (teste)** para experimentar.
 5. Para ligar sempre no MinUI: **Ports → MinUI - ligar direto no boot**.
 
-## Tela e som de boot
+## Tela de boot
 
-Ao ligar aparece o nome do console e uma barra de progresso. O som segue a ideia da abertura do PlayStation, em três atos e em 8 bits (onda quadrada, triângulo e ruído, como no NES):
+Ao ligar aparece o nome do sistema e, quando o Linux começa, uma barra de progresso que anda conforme o boot avança. Ao desligar aparece "Desligando...". Telas em `docs/tela-boot.png` e `docs/tela-desligando.png`.
 
-1. uma nota grave e suave a cada etapa do boot; a última nota ouvida mostra até onde o boot chegou;
-2. um "swoosh" que só toca quando o cartão de ROMs com o MinUI foi encontrado;
-3. sinos brilhantes quando a lista de jogos aparece.
-
-Sons de erro, dissonantes de propósito: um acorde grave que afunda (cartão de ROMs não encontrado) e sinos desafinados descendo (o MinUI falhou 3 vezes e o console vai desligar).
-
-Prévia em `docs/melodia-boot.wav`. Para atualizar um cartão que já tem o MeuKPGX01 sem apagar os jogos: `sudo ferramentas/atualizar-cartao.sh cartao /dev/sdX`.
+Para atualizar um cartão que já tem o MeuKPGX01 sem apagar os jogos: `sudo ferramentas/atualizar-cartao.sh cartao /dev/sdX`.
 
 ## Controles
 

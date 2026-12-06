@@ -800,16 +800,33 @@ void PLAT_enableBacklight(int enable) {
 	char p[256]; snprintf(p, sizeof(p), "%s/bl_power", bl);
 	putInt(p, enable ? FB_BLANK_UNBLANK : FB_BLANK_POWERDOWN);
 }
-void PLAT_powerOff(void) {
-	sleep(2);
+// Shows the "Desligando..." screen (same style as the boot screen) on every
+// framebuffer page, so it stays up whatever page is being displayed.
+static void show_poweroff_screen(void) {
+	char path[256];
+	const char* sd = getenv("SDCARD_PATH");
+	snprintf(path, sizeof(path), "%s/.system/res/desligando.argb", sd ? sd : "/mnt/sdcard");
+	FILE* f = fopen(path, "rb");
+	if (!f || !vid.fbmmap) { if (f) fclose(f); return; }
+	int page_size = vid.vinfo.yres * vid.finfo.line_length;
+	int n = fread(vid.fbmmap, 1, page_size, f);
+	fclose(f);
+	if (n!=page_size) return;
+	if (fb_pages>1) memcpy((uint8_t*)vid.fbmmap + page_size, vid.fbmmap, page_size);
+}
 
-	PLAT_enableBacklight(0);
+void PLAT_powerOff(void) {
+	// MinUI must not come back: stop the launch loop (launch.sh) and the
+	// boot script (kpgx01-boot.sh), then keep this process alive until the
+	// system kills it, so the menu is not redrawn while powering off
+	unlink("/tmp/minui_exec");
+	close(open("/tmp/kpgx01-poweroff", O_WRONLY|O_CREAT, 0644));
+	show_poweroff_screen();
 	SND_quit();
 	VIB_quit();
-	PWR_quit();
-	GFX_quit();
-	
+	sync();
 	system("poweroff");
+	for (;;) pause();
 }
 
 ///////////////////////////////

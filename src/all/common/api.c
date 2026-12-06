@@ -1942,6 +1942,11 @@ void PWR_powerOff(void) {
 		
 		// LOG_info("PWR_powerOff %s (%ix%i)\n", gfx.screen, gfx.screen->w, gfx.screen->h);
 		
+#ifdef KPGX01
+		// KP-GX01 draws its own full-screen "Desligando..." picture
+		(void)msg;
+		PLAT_powerOff();
+#endif
 		// TODO: for some reason screen's dimensions end up being 0x0 in GFX_blitMessage...
 		PLAT_clearVideo(NULL);
 		GFX_blitMessage(font.large, msg, gfx.screen, NULL); //, NULL);
