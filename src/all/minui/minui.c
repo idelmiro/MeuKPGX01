@@ -1704,6 +1704,93 @@ static void Menu_quit(void) {
 
 ///////////////////////////////////////
 
+///////////////////////////////////////
+// "About" screen (FN in the main menu): system and hardware details
+
+#include <sys/statvfs.h>
+#include <sys/utsname.h>
+
+#define SYSINFO_MAX 14
+
+static long SysInfo_readLong(const char* path) {
+	char buf[64] = {0};
+	FILE* f = fopen(path, "r");
+	if (!f) return -1;
+	if (!fgets(buf, sizeof(buf), f)) buf[0] = 0;
+	fclose(f);
+	return buf[0] ? atol(buf) : -1;
+}
+// "1,5 GB": decimal units with a comma, as written in Brazil
+static void SysInfo_size(char* out, double bytes) {
+	if (bytes >= 1e9) sprintf(out, "%.1f GB", bytes/1e9);
+	else sprintf(out, "%.0f MB", bytes/1e6);
+	char* dot = strchr(out, '.');
+	if (dot) *dot = ',';
+}
+static int SysInfo_rows(char keys[][32], char vals[][96], char* release, char* commit, char* mode, int online) {
+	int n = 0;
+	#define SYSINFO_ADD(k, ...) do { if (n<SYSINFO_MAX) { snprintf(keys[n], 32, "%s", k); snprintf(vals[n], 96, __VA_ARGS__); n++; } } while (0)
+	
+	SYSINFO_ADD("Sistema", "%s", release);
+	SYSINFO_ADD("Commit", "%s", commit);
+	SYSINFO_ADD("Modelo", "%s", PLAT_getModel());
+	
+	// processor: cores and top clock
+	long cores = sysconf(_SC_NPROCESSORS_CONF);
+	long khz = SysInfo_readLong("/sys/devices/system/cpu/cpu0/cpufreq/cpuinfo_max_freq");
+	char clock[32] = "";
+	if (khz>0) sprintf(clock, ", %ld MHz", khz/1000);
+#ifdef KPGX01
+	SYSINFO_ADD("Processador", "Allwinner A33, %ldx Cortex-A7%s", cores, clock);
+	SYSINFO_ADD("Gráficos", "Mali-400 MP2");
+#else
+	SYSINFO_ADD("Processador", "%ld núcleos%s", cores, clock);
+#endif
+	
+	// memory: installed size (MemTotal rounded up to a power of two) and free
+	FILE* f = fopen("/proc/meminfo", "r");
+	if (f) {
+		char line[128]; long total=0, avail=-1, freek=0, buffers=0, cached=0, v;
+		while (fgets(line, sizeof(line), f)) {
+			if (sscanf(line, "MemTotal: %ld", &v)==1) total = v;
+			else if (sscanf(line, "MemAvailable: %ld", &v)==1) avail = v;
+			else if (sscanf(line, "MemFree: %ld", &v)==1) freek = v;
+			else if (sscanf(line, "Buffers: %ld", &v)==1) buffers = v;
+			else if (sscanf(line, "Cached: %ld", &v)==1) cached = v;
+		}
+		fclose(f);
+		if (avail<0) avail = freek + buffers + cached; // old kernels have no MemAvailable
+		long mb = 64; while (mb*1024 < total) mb *= 2;
+		SYSINFO_ADD("Memória", "%ld MB (%ld MB livres)", mb, avail/1024);
+	}
+	
+	// the microSD card, and the space for games (the ROMs partition)
+	long sectors = SysInfo_readLong("/sys/block/mmcblk0/size");
+	if (sectors>0) {
+		char size[32]; SysInfo_size(size, sectors*512.0);
+		SYSINFO_ADD("Cartão", "microSD de %s", size);
+	}
+	struct statvfs st;
+	if (statvfs(SDCARD_PATH, &st)==0) {
+		char freestr[32], totalstr[32];
+		SysInfo_size(freestr, (double)st.f_bavail*st.f_frsize);
+		SysInfo_size(totalstr, (double)st.f_blocks*st.f_frsize);
+		SYSINFO_ADD("Jogos", "%s livres de %s", freestr, totalstr);
+	}
+	
+	SYSINFO_ADD("Tela", "%dx%d", FIXED_WIDTH, FIXED_HEIGHT);
+	struct utsname u;
+	if (uname(&u)==0) SYSINFO_ADD("Kernel", "Linux %s", u.release);
+	SYSINFO_ADD("Modo", "%s", mode);
+	if (online) {
+		char* ip = PLAT_getIPAddress();
+		SYSINFO_ADD("Rede", "%s", ip ? ip : "");
+		if (ip) free(ip);
+	}
+	return n;
+	#undef SYSINFO_ADD
+}
+
 int main (int argc, char *argv[]) {
 	selected_modifier = 0;	
 	if (autoResume()) return 0; // nothing to do	
@@ -2086,69 +2173,39 @@ int main (int argc, char *argv[]) {
 					tmp = strchr(release, '\n');
 					tmp[0] = '\0';
 					
-					// TODO: not sure if I want bare PLAT_* calls here
-					char* extra_key = "Model";
-					char* extra_val = PLAT_getModel(); 
+					char keys[SYSINFO_MAX][32];
+					char vals[SYSINFO_MAX][96];
+					int rows = SysInfo_rows(keys, vals, release, commit, modeStr, is_online);
 					
-					SDL_Surface* release_txt = TTF_RenderUTF8_Blended(font.large, "Release", COLOR_DARK_TEXT);
-					SDL_Surface* version_txt = TTF_RenderUTF8_Blended(font.large, release, COLOR_WHITE);
-					SDL_Surface* commit_txt = TTF_RenderUTF8_Blended(font.large, "Commit", COLOR_DARK_TEXT);
-					SDL_Surface* hash_txt = TTF_RenderUTF8_Blended(font.large, commit, COLOR_WHITE);
-					
-					SDL_Surface* key_txt = TTF_RenderUTF8_Blended(font.large, extra_key, COLOR_DARK_TEXT);
-					SDL_Surface* val_txt = TTF_RenderUTF8_Blended(font.large, extra_val, COLOR_WHITE);
-					
+					SDL_Surface* key_txt[SYSINFO_MAX];
+					SDL_Surface* val_txt[SYSINFO_MAX];
 					int l_width = 0;
 					int r_width = 0;
+					for (int i=0; i<rows; i++) {
+						key_txt[i] = TTF_RenderUTF8_Blended(font.small, keys[i], COLOR_DARK_TEXT);
+						val_txt[i] = TTF_RenderUTF8_Blended(font.small, vals[i][0] ? vals[i] : "-", COLOR_WHITE);
+						if (key_txt[i] && key_txt[i]->w>l_width) l_width = key_txt[i]->w;
+						if (val_txt[i] && val_txt[i]->w>r_width) r_width = val_txt[i]->w;
+					}
 					
-					if (release_txt->w>l_width) l_width = release_txt->w;
-					if (commit_txt->w>l_width) l_width = commit_txt->w;
-					if (key_txt->w>l_width) l_width = commit_txt->w;
-
-					if (version_txt->w>r_width) r_width = version_txt->w;
-					if (hash_txt->w>r_width) r_width = hash_txt->w;
-					if (val_txt->w>r_width) r_width = val_txt->w;
-					
-					#define VERSION_LINE_HEIGHT 24
+					#define VERSION_LINE_HEIGHT 14
 					int x = l_width + SCALE1(8);
 					int w = x + r_width;
-					int h = SCALE1(VERSION_LINE_HEIGHT*(4+is_online));
+					int h = SCALE1(VERSION_LINE_HEIGHT*rows);
+					if (version) SDL_FreeSurface(version);
 					version = SDL_CreateRGBSurface(0,w,h,16,0,0,0,0);
-					
-					SDL_BlitSurface(release_txt, NULL, version, &(SDL_Rect){0, 0});
-					SDL_BlitSurface(version_txt, NULL, version, &(SDL_Rect){x,0});
-					SDL_BlitSurface(commit_txt, NULL, version, &(SDL_Rect){0,SCALE1(VERSION_LINE_HEIGHT)});
-					SDL_BlitSurface(hash_txt, NULL, version, &(SDL_Rect){x,SCALE1(VERSION_LINE_HEIGHT)});
-					
-					SDL_BlitSurface(key_txt, NULL, version, &(SDL_Rect){0,SCALE1(VERSION_LINE_HEIGHT*2)});
-					SDL_BlitSurface(val_txt, NULL, version, &(SDL_Rect){x,SCALE1(VERSION_LINE_HEIGHT*2)});
-					
-					SDL_FreeSurface(release_txt);
-					SDL_FreeSurface(version_txt);
-					SDL_FreeSurface(commit_txt);
-					SDL_FreeSurface(hash_txt);
-					SDL_FreeSurface(key_txt);
-					SDL_FreeSurface(val_txt);
-					SDL_Surface* fixedmode_txt = TTF_RenderUTF8_Blended(font.large, "Mode", COLOR_DARK_TEXT);
-					SDL_Surface* mode_txt = TTF_RenderUTF8_Blended(font.large, modeStr, COLOR_WHITE);
-					SDL_BlitSurface(fixedmode_txt, NULL, version, &(SDL_Rect){0,SCALE1(VERSION_LINE_HEIGHT*3)});
-					SDL_BlitSurface(mode_txt, NULL, version, &(SDL_Rect){x,SCALE1(VERSION_LINE_HEIGHT*3)});
-					SDL_FreeSurface(fixedmode_txt);
-					SDL_FreeSurface(mode_txt);
-
-					if (is_online!=0) {
-						//is connected, shows the IP Address
-						SDL_Surface* ip_txt = TTF_RenderUTF8_Blended(font.large, "IP Addr", COLOR_DARK_TEXT);
-						char * ip_addr = PLAT_getIPAddress();
-						SDL_Surface* ip_addr_txt = TTF_RenderUTF8_Blended(font.large, ip_addr, COLOR_WHITE);
-						SDL_BlitSurface(ip_txt, NULL, version, &(SDL_Rect){0,SCALE1(VERSION_LINE_HEIGHT*4)});
-						SDL_BlitSurface(ip_addr_txt, NULL, version, &(SDL_Rect){x,SCALE1(VERSION_LINE_HEIGHT*4)});
-						SDL_FreeSurface(ip_txt);
-						SDL_FreeSurface(ip_addr_txt);	
-						if (ip_addr) free(ip_addr);					
-					}	
+					for (int i=0; i<rows; i++) {
+						if (key_txt[i]) {
+							SDL_BlitSurface(key_txt[i], NULL, version, &(SDL_Rect){l_width-key_txt[i]->w, SCALE1(VERSION_LINE_HEIGHT*i)});
+							SDL_FreeSurface(key_txt[i]);
+						}
+						if (val_txt[i]) {
+							SDL_BlitSurface(val_txt[i], NULL, version, &(SDL_Rect){x, SCALE1(VERSION_LINE_HEIGHT*i)});
+							SDL_FreeSurface(val_txt[i]);
+						}
+					}
 				//}
-				SDL_BlitSurface(version, NULL, screen, &(SDL_Rect){(screen->w-version->w)/2,(screen->h-version->h)/4});
+				SDL_BlitSurface(version, NULL, screen, &(SDL_Rect){(screen->w-version->w)/2,(screen->h-version->h)/2});
 				
 				// buttons (duped and trimmed from below)
 				if (show_setting && !GetHDMI()) GFX_blitHardwareHints(screen, show_setting, fancy_mode);
