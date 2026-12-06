@@ -20,10 +20,14 @@ trap 'mountpoint -q "$WORK/m" && umount "$WORK/m"; rm -rf "$WORK"' EXIT
 mkdir "$WORK/m"
 found=0
 for p in $(lsblk -lnpo NAME "$DEV" | tail -n +2); do
-	# the desktop may have mounted it already
-	umount "$p" 2>/dev/null || true
-	mount "$p" "$WORK/m" 2>/dev/null || continue
-	M="$WORK/m"
+	# the desktop may have mounted it already: use that mount point
+	MP=$(lsblk -nro MOUNTPOINT "$p" | head -1)
+	if [ -n "$MP" ]; then
+		M="$MP"; OWN=0
+	else
+		mount "$p" "$WORK/m" 2>/dev/null || continue
+		M="$WORK/m"; OWN=1
+	fi
 	if [ -f "$M/bootlogo.bmp" ]; then
 		cp "$CARTAO/boot/bootlogo.bmp" "$M/"; echo "logo de boot: $p"; found=$((found+1))
 	fi
@@ -37,6 +41,7 @@ for p in $(lsblk -lnpo NAME "$DEV" | tail -n +2); do
 		echo "custom.sh: $p"; found=$((found+1))
 	fi
 	if [ -d "$M/roms/minui" ]; then
+		ROMSP=$p
 		# programs and scripts only: Roms, Saves, Bios and .userdata are kept;
 		# the EmulationStation tools stay out if the card did not have them
 		T="$M/roms/minui/Tools/kpgx01"
@@ -46,7 +51,14 @@ for p in $(lsblk -lnpo NAME "$DEV" | tail -n +2); do
 		[ $had_es = 1 ] || rm -rf "$T/Voltar ao EmulationStation.pak" "$T/Desativar MinUI no boot.pak"
 		echo "MinUI: $p"; found=$((found+1))
 	fi
-	sync; umount "$M"
+	sync; [ $OWN = 1 ] && umount "$M"
 done
+# ROMs partition: check and fix the FAT (cards pulled out or forced
+# power-offs can leave it broken, and the console then mounts it read-only)
+if [ -n "${ROMSP:-}" ] && command -v fsck.vfat >/dev/null; then
+	sync; umount "$ROMSP" 2>/dev/null || true
+	echo "verificando a partição de ROMs ($ROMSP)..."
+	fsck.vfat -a "$ROMSP" || true
+fi
 [ "$found" -ge 4 ] || echo "AVISO: só $found de 4 partes encontradas; este cartão tem o MeuKPGX01?"
 echo "Pronto. Pode tirar o cartão."

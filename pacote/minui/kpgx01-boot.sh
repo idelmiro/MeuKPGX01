@@ -15,6 +15,8 @@ echo "boot start $(date)"
 	echo "--- kernel"; dmesg 2>/dev/null | grep -E "Freeing|init|mmc0|Run /|Kernel command" | head -20
 	echo "--- dmesg fim"; dmesg 2>/dev/null | tail -5
 	echo "--- tela de boot"; cat /tmp/kpgx01-tela-boot.log 2>/dev/null
+	echo "--- fsck ROMs"; cat /tmp/kpgx01-fsck.log 2>/dev/null
+	echo "--- montagens"; grep mmcblk0p7 /proc/mounts
 } > $MINUI/boot-tempos.txt 2>&1
 cp /tmp/kpgx01-fb-uboot.raw $MINUI/ 2>/dev/null
 

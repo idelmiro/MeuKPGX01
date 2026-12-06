@@ -3,6 +3,7 @@
 # "bash /boot/boot-custom.sh start". Draws the system name and a progress
 # bar on /dev/fb0 and moves the bar as rcS goes through /etc/init.d
 # (it writes each step to /var/run/boot.log). Stops when MinUI starts.
+# Before that it checks the ROMs partition (FAT) and fixes it if needed.
 # While booting it also keeps the backlight at the level it had when its
 # driver appeared, so the brightness does not jump until MinUI sets its own.
 [ "$1" = start ] || exit 0
@@ -48,4 +49,14 @@ LOG=/tmp/kpgx01-tela-boot.log
 	done
 	echo "$(up) minui started" >> $LOG
 ) </dev/null >/dev/null 2>&1 &
+
+# Check the ROMs partition before S11share mounts it: a card pulled out or a
+# forced power-off can leave the FAT broken, and the kernel then puts it in
+# read-only mode, so MinUI could not save anything.
+ROMSDEV=/dev/mmcblk0p7
+if [ -b $ROMSDEV ] && [ -x /sbin/fsck.fat ]; then
+	t0=$(cut -d' ' -f1 /proc/uptime)
+	/sbin/fsck.fat -a $ROMSDEV > /tmp/kpgx01-fsck.log 2>&1
+	echo "$t0 fsck rc=$? until $(cut -d' ' -f1 /proc/uptime)" >> $LOG
+fi
 exit 0

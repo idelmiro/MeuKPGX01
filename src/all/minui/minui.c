@@ -2308,7 +2308,7 @@ int main (int argc, char *argv[]) {
 							GFX_truncateText(_font, entry_unique, unique_name, available_width, SCALE1(BUTTON_PADDING*2));
 						
 							SDL_Surface* text = TTF_RenderUTF8_Blended(_font, unique_name, COLOR_DARK_TEXT);
-							SDL_BlitSurface(text, &(SDL_Rect){
+							if (text) SDL_BlitSurface(text, &(SDL_Rect){
 								0,
 								0,
 								max_width-SCALE1(BUTTON_PADDING*2),
@@ -2325,7 +2325,7 @@ int main (int argc, char *argv[]) {
 						SDL_Surface* text = TTF_RenderUTF8_Blended(_font, display_name, text_color);
 						if ((j==selected_row) && (fancy_mode) && (entry->type == ENTRY_ROM)) {  //print the text twice, outline black and body white
 							SDL_Surface* textout = TTF_RenderUTF8_Blended(font.largeoutline, display_name, COLOR_BLACK);
-							SDL_BlitSurface(textout, &(SDL_Rect){
+							if (textout) SDL_BlitSurface(textout, &(SDL_Rect){
 								0,
 								0,
 								max_width-SCALE1(BUTTON_PADDING*2),
@@ -2336,7 +2336,7 @@ int main (int argc, char *argv[]) {
 							});
 							SDL_FreeSurface(textout);
 						}
-						SDL_BlitSurface(text, &(SDL_Rect){
+						if (text) SDL_BlitSurface(text, &(SDL_Rect){
 							0,
 							0,
 							max_width-SCALE1(BUTTON_PADDING*2),
