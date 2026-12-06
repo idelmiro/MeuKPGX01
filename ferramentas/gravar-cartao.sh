@@ -14,7 +14,7 @@ die() { echo "ERRO: $*" >&2; exit 1; }
 [ -f "$IMG" ] || die "imagem não encontrada: $IMG"
 [ -b "$DEV" ] || die "cartão não encontrado: $DEV (veja com: lsblk)"
 [ "$(lsblk -dno TYPE "$DEV")" = disk ] || die "$DEV não é um disco inteiro (use /dev/sdX, não /dev/sdX1)"
-for t in sfdisk blkid mount umount dd xz lsblk blockdev; do command -v $t >/dev/null || die "falta o programa $t"; done
+for t in sfdisk blkid mount umount dd xz lsblk blockdev partx; do command -v $t >/dev/null || die "falta o programa $t"; done
 
 # refuse anything that looks like a system disk
 SIZE_GB=$(( $(blockdev --getsize64 "$DEV") / 1000000000 ))
@@ -54,25 +54,40 @@ grow_last_partition() {
 	echo ", +" | sfdisk --no-reread --no-tell-kernel -q -N "$LAST" "$d"
 }
 
+# the desktop mounts the card's partitions again as soon as they appear
+umount_all() { local p; for p in $(lsblk -lnpo NAME "$DEV" | tail -n +2); do umount "$p" 2>/dev/null || true; done; }
+reread() { # makes the kernel see the new partition table
+	local i
+	for i in 1 2 3 4 5 6 7 8 9 10; do
+		sync; umount_all
+		blockdev --rereadpt "$DEV" 2>/dev/null && { sleep 2; return 0; }
+		sleep 1
+	done
+	umount_all; partx -u "$DEV" 2>/dev/null && { sleep 2; return 0; }
+	die "o PC não liberou o cartão; tire e coloque o cartão de novo e rode este comando outra vez"
+}
+
 echo "== 1/4 Desmontando o cartão"
-for p in $(lsblk -lnpo NAME "$DEV" | tail -n +2); do umount "$p" 2>/dev/null || true; done
+umount_all
 
 echo "== 2/4 Gravando a imagem"
 case "$IMG" in
 	*.xz) xz -dc "$IMG" | dd of="$DEV" bs=4M conv=fsync status=progress ;;
 	*)    dd if="$IMG" of="$DEV" bs=4M conv=fsync status=progress ;;
 esac
-sync; blockdev --rereadpt "$DEV" || true; sleep 2
+reread
 
 echo "== 3/4 Aumentando a partição de ROMs"
 grow_last_partition "$DEV"
-sync; blockdev --rereadpt "$DEV"; sleep 2
+reread
 ROMS="${PFX}${LAST}"
+echo "partição de ROMs: $(( $(blockdev --getsize64 "$ROMS") / 1000000 )) MB"
 
 echo "== 4/4 Formatando as ROMs no tamanho novo e recolocando o MinUI"
-FS=$(blkid -o value -s TYPE "$ROMS"); FSLABEL=$(blkid -o value -s LABEL "$ROMS" || true)
+FS=$(blkid -p -o value -s TYPE "$ROMS"); FSLABEL=$(blkid -p -o value -s LABEL "$ROMS" || true)
 TMP=$(mktemp -d); mkdir "$TMP/m" "$TMP/files"
-mount "$ROMS" "$TMP/m"; cp -a "$TMP/m/." "$TMP/files/"; umount "$TMP/m"
+umount_all; mount "$ROMS" "$TMP/m"; cp -a "$TMP/m/." "$TMP/files/"; umount "$TMP/m"
+umount_all
 case "$FS" in
 	exfat) mkfs.exfat ${FSLABEL:+-n "$FSLABEL"} "$ROMS" ;;
 	ext4)  mkfs.ext4 -q -F ${FSLABEL:+-L "$FSLABEL"} "$ROMS" ;;
