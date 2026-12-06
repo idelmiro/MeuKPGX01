@@ -1,0 +1,58 @@
+name: MeuKPGX01
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+    paths-ignore: ['**.md']
+  pull_request:
+    paths-ignore: ['**.md']
+  workflow_dispatch:
+
+jobs:
+  # Compila o MinUI para o KP-GX01 e monta o cartao.zip (MinUI + scripts).
+  cartao:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Dependências
+        run: sudo apt-get update && sudo apt-get install -y gcc-arm-linux-gnueabihf make git zip
+      - name: Compilar
+        run: |
+          case "$GITHUB_REF" in refs/tags/v*) export VERSAO="${GITHUB_REF#refs/tags/}" ;; esac
+          ./build.sh
+          cat build/cartao/minui/.system/version.txt
+      - name: Montar cartao.zip
+        run: (cd build/cartao && zip -qr ../../MeuKPGX01-cartao.zip .)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MeuKPGX01-cartao
+          path: MeuKPGX01-cartao.zip
+
+  # Ao criar uma tag v1.0, v1.1... publica a versão com o cartao.zip e o texto
+  # de docs/versao-<tag>.md. A imagem completa (.img.xz) é gerada no PC, a
+  # partir do backup do cartão de fábrica, e anexada depois à mesma versão.
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: cartao
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: MeuKPGX01-cartao
+      - name: Preparar arquivos
+        run: |
+          TAG="${GITHUB_REF#refs/tags/}"
+          mv MeuKPGX01-cartao.zip "MeuKPGX01-$TAG-cartao.zip"
+          NOTES="docs/versao-$TAG.md"
+          [ -f "$NOTES" ] || { NOTES=notas.md; echo "MeuKPGX01 $TAG para o KNUP KP-GX01." > "$NOTES"; }
+          echo "NOTES=$NOTES" >> "$GITHUB_ENV"
+          echo "TAG=$TAG" >> "$GITHUB_ENV"
+      - uses: softprops/action-gh-release@v2
+        with:
+          name: MeuKPGX01 ${{ env.TAG }}
+          body_path: ${{ env.NOTES }}
+          files: MeuKPGX01-*-cartao.zip
