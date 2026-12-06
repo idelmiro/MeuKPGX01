@@ -23,7 +23,9 @@ sudo ferramentas/gerar-imagem.sh KnupConsole.img cartao
 sudo ferramentas/gravar-cartao.sh MeuKPGX01-AAAAMMDD.img.xz /dev/sdX
 ```
 
-A imagem tira a EmulationStation e os emuladores que não são usados e liga direto no MinUI. O `gravar-cartao.sh` aumenta a partição de ROMs para o cartão inteiro.
+A imagem liga direto no MinUI e fica só com o que ele usa: saem a EmulationStation e seus temas, o RetroArch (o MinUI carrega os cores sozinho), os emuladores avulsos (MAME, PPSSPP, ScummVM, Java…), o vídeo e as músicas de abertura, traduções e fontes chinesas/japonesas/coreanas. As partições do sistema também diminuem, então a de ROMs começa por volta de 1 GB no cartão (no de fábrica eram uns 6 GB). As BIOS que o MinUI usa (PS1, GBA, Neo Geo) vão para `minui/Bios`. O `gravar-cartao.sh` aumenta a partição de ROMs para o cartão inteiro.
+
+Para ver o que ocupa espaço em cada partição de uma imagem: `sudo ferramentas/medir-sistema.sh imagem.img`.
 
 ## Instalação sobre o sistema de fábrica
 
