@@ -8,6 +8,13 @@
 MINUI=/userdata/roms/minui
 exec > $MINUI/kpgx01-boot.log 2>&1
 echo "boot start $(date)"
+# boot timing: per-script times written by rcS, kernel time and uptime
+{
+	echo "uptime ao chegar no MinUI: $(cut -d' ' -f1 /proc/uptime) s"
+	echo "--- rcS (/var/run/boot.log)"; cat /var/run/boot.log 2>/dev/null
+	echo "--- kernel"; dmesg 2>/dev/null | grep -E "Freeing|init|mmc0|Run /|Kernel command" | head -20
+	echo "--- dmesg fim"; dmesg 2>/dev/null | tail -5
+} > $MINUI/boot-tempos.txt 2>&1
 
 HAS_ES=0
 command -v emulationstation-standalone >/dev/null 2>&1 && [ -x /usr/bin/emulationstation ] && HAS_ES=1

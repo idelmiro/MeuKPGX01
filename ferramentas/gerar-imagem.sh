@@ -65,7 +65,7 @@ cat "$WORK/parts.txt"
 mnt_ro() { mount -o ro "$1" "$2" 2>/dev/null || mount -o ro,noload "$1" "$2" 2>/dev/null; }
 
 # find the partitions by their content
-ROOT=""; SHARE=""; ROMS=""
+ROOT=""; SHARE=""; ROMS=""; BOOTP=""; LOGOP=""
 for n in $(cut -d' ' -f1 "$WORK/parts.txt"); do
 	p=$(partdev "$ORIG" $n ro)
 	mkdir -p "$WORK/mp"
@@ -81,9 +81,11 @@ for n in $(cut -d' ' -f1 "$WORK/parts.txt"); do
 	[ -f "$WORK/mp/etc/init.d/S31emulationstation" ] && ROOT=$n
 	[ -f "$WORK/mp/system/batocera.conf" ] && SHARE=$n
 	[ -d "$WORK/mp/roms" ] && ROMS=$n
+	[ -f "$WORK/mp/batocera-boot.conf" ] && BOOTP=$n
+	[ -f "$WORK/mp/bootlogo.bmp" ] && LOGOP=$n
 	umount "$WORK/mp"
 done
-echo "sistema = p$ROOT, SHARE = p$SHARE, ROMs = p$ROMS, tabela $LABEL"
+echo "sistema = p$ROOT, SHARE = p$SHARE, ROMs = p$ROMS, boot = p$BOOTP, logo = p$LOGOP, tabela $LABEL"
 [ -n "$ROOT" ] && [ -n "$SHARE" ] && [ -n "$ROMS" ] || die "não achei as partições do sistema"
 LAST=$(sort -k2 -n "$WORK/parts.txt" | tail -1 | cut -d' ' -f1)
 [ "$ROMS" = "$LAST" ] || die "a partição de ROMs (p$ROMS) não é a última (p$LAST)"
@@ -165,6 +167,12 @@ slim_tree() { # $1 = root of the system tree
 		echo " $KEEP " | grep -q " $core " || rm -f "$f"
 	done
 	rm -rf "$R"/usr/share/emulationstation "$R"/usr/bin/emulationstation "$R"/usr/bin/emulationstation-standalone
+	# boot services MinUI does not need (splash video alone costs ~8 s)
+	for f in S01bootanimation S03system-splash S28splash S30splashscreencontrol \
+	         S05avahi-setup.sh S50avahi-daemon S08connman S25lircd S29namebluetooth S31sixad \
+	         S32bluetooth S35iptables S49ntp S61cec S91smb S93wsdd S97joycond S99synctime; do
+		rm -f "$R/etc/init.d/$f"
+	done
 	for f in scummvm fbneo fbneo-plus flycast amiberry PPSSPPSDL PPSSPP ppsspp_2021 ppsspp_xtreme hatari \
 	         sdlpal easyrpg-player x128 xscpu64 x64 x64sc xvic xpet xplus4 x64dtv xcbm5x0 xcbm2; do
 		rm -f "$R/usr/bin/$f"
@@ -219,6 +227,18 @@ cp "$CARTAO/minui/kpgx01-custom.sh" "$S/custom.sh"; chmod +x "$S/custom.sh"
 rm -rf "$S"/logs/* "$S"/.cache
 dd if=/dev/zero of="$WORK/mshare/zero.tmp" bs=4M status=none 2>/dev/null || true; rm -f "$WORK/mshare/zero.tmp"
 umount "$WORK/mshare"
+
+echo "== 6b Tela de boot do MeuKPGX01"
+if [ -n "$LOGOP" ] && [ -f "$CARTAO/boot/bootlogo.bmp" ]; then
+	mkdir -p "$WORK/mlogo"; mount "$(partdev "$OUT" $LOGOP)" "$WORK/mlogo"
+	cp "$CARTAO/boot/bootlogo.bmp" "$WORK/mlogo/bootlogo.bmp"; umount "$WORK/mlogo"
+fi
+if [ -n "$BOOTP" ] && [ -f "$CARTAO/boot/boot-custom.sh" ]; then
+	mkdir -p "$WORK/mboot"; mount "$(partdev "$OUT" $BOOTP)" "$WORK/mboot"
+	cp "$CARTAO/boot/boot-custom.sh" "$WORK/mboot/boot-custom.sh"
+	rm -rf "$WORK/mboot/meukpgx01"; cp -r "$CARTAO/boot/meukpgx01" "$WORK/mboot/"
+	umount "$WORK/mboot"
+fi
 
 echo "== 7/7 Compactando"
 for l in $(losetup -j "$OUT" | cut -d: -f1) $(losetup -j "$ORIG" | cut -d: -f1); do losetup -d "$l" 2>/dev/null; done
