@@ -2068,7 +2068,12 @@ static int setFastForward(int enable) {
 uint32_t buttons = 0; // RETRO_DEVICE_ID_JOYPAD_* buttons
 int16_t analogs[16] = {0};
 static int ignore_menu = 0;
+// Set when the core reads the buttons. A core showing only an error screen
+// (FBNeo with a missing romset) never does, so then minarch reads them itself
+// after each frame: otherwise MENU and POWER would not work at all.
+static volatile int core_polled_input = 0;
 static void input_poll_callback(void) {
+	core_polled_input = 1;
 	PAD_poll();
 
 	int show_setting = 0;
@@ -5616,7 +5621,9 @@ static void* coreThread(void *arg) {
 		pthread_mutex_unlock(&core_mx);
 		if (run) {
 			start_frame_time = MY_GetPerformanceCounter();
+			core_polled_input = 0;
 			core.run();
+			if (!core_polled_input) input_poll_callback();
 			limitFF();
 			//trackFPS();
 		} else { //to keep cpu low while in the menu
@@ -5831,7 +5838,9 @@ int main(int argc , char* argv[]) {
 			//chooseSyncRef();
 		}
 		if ((!thread_video)&&(config_load_done)&&(!waitforthread)) {
+			core_polled_input = 0;
 			core.run();
+			if (!core_polled_input) input_poll_callback();
 			limitFF();
 			trackFPS();
 		}

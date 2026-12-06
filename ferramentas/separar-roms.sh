@@ -23,7 +23,9 @@ die() { echo "ERRO: $*" >&2; exit 1; }
 [ -f "$ORIG" ] || die "backup não encontrado: $ORIG"
 for t in losetup sfdisk mount umount python3 find; do command -v $t >/dev/null || die "falta o programa $t"; done
 
-# pasta|arquivo|nome no MinUI
+# pasta|arquivo|nome no MinUI[|romset pai]
+# (o "pai" é o romset que um clone usa para completar os arquivos dele;
+#  o pai também é um jogo, e aparece na lista com o nome entre parênteses)
 LISTA=$(cat <<'EOF'
 neogeo|garou.zip|Garou: Mark of the Wolves
 neogeo|lastbld2.zip|The Last Blade 2
@@ -103,7 +105,7 @@ fbneo|uccops.zip|Undercover Cops
 fbneo|nslasher.zip|Night Slashers
 fbneo|rtypeleo.zip|R-Type Leo
 fbneo|raidendx.zip|Raiden DX
-fbneo|ddpdoj.zip|DoDonPachi Dai-Ou-Jou
+fbneo|ddpdoj.zip|DoDonPachi Dai-Ou-Jou|ddp3.zip:DoDonPachi III
 fbneo|bgaregga.zip|Battle Garegga
 fbneo|outzone.zip|Out Zone
 fbneo|metalb.zip|Metal Black
@@ -182,13 +184,23 @@ mkdir -p "$OUTDIR/roms/neogeo" "$OUTDIR/roms/fbneo" "$OUTDIR/roms/minui/Bios/FBN
 : > "$OUTDIR/roms/neogeo/map.txt"; : > "$OUTDIR/roms/fbneo/map.txt"
 FALTAM=""; ok=0
 echo "== Copiando"
-while IFS='|' read -r kind file name; do
+while IFS='|' read -r kind file name parent; do
 	[ -n "$file" ] || continue
 	if src=$(find_rom "$kind" "$file"); then
 		cp "$src" "$OUTDIR/roms/$kind/$file"
 		printf '%s\t%s\n' "$file" "$name" >> "$OUTDIR/roms/$kind/map.txt"
 		printf '  %-40s <- %s\n' "$name" "${src#$ROMSDIR/}"
 		ok=$((ok+1))
+		if [ -n "$parent" ]; then
+			pfile=${parent%%:*}; pname=${parent#*:}
+			if psrc=$(find_rom "$kind" "$pfile"); then
+				cp "$psrc" "$OUTDIR/roms/$kind/$pfile"
+				printf '%s\t%s\n' "$pfile" "$pname" >> "$OUTDIR/roms/$kind/map.txt"
+				printf '  %-40s <- %s (necessário para %s)\n' "$pname" "${psrc#$ROMSDIR/}" "$name"
+			else
+				FALTAM="$FALTAM\n  $pfile, sem ele $name não abre"
+			fi
+		fi
 	else
 		FALTAM="$FALTAM\n  $name ($file)"
 	fi
