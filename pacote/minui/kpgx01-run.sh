@@ -34,6 +34,8 @@ bindrom fbneo     "Arcade (FBN)"
 /etc/init.d/S50hotkeys stop >/dev/null 2>&1
 
 chmod +x "$SD"/.system/kpgx01/bin/* "$SD"/.system/kpgx01/paks/MinUI.pak/*.sh 2>/dev/null
+# power LED off, if chosen in Tools > "LED de energia"
+[ -f "$SD/kpgx01-led.sh" ] && bash "$SD/kpgx01-led.sh" aplicar
 "$SD/.system/kpgx01/paks/MinUI.pak/launch.sh"
 
 /etc/init.d/S50powerkey start >/dev/null 2>&1

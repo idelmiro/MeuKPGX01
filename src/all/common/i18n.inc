@@ -25,6 +25,7 @@ static const char* tr_table[][2] = {
 	{"Power off",			"Desligar o console"},
 	{"Back to EmulationStation", "Voltar ao EmulationStation"},
 	{"Disable MinUI at boot", "Desativar MinUI no boot"},
+	{"Power LED",			"LED de energia"},
 	// button hints
 	{"OPEN",				"ABRIR"},
 	{"BACK",				"VOLTAR"},
